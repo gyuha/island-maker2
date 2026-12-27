@@ -1,23 +1,15 @@
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { clamp, lerp } from '../util';
+import { BONES, HAIR, hairAngle } from './kid-bones';
+import motion from './kid-motion.json';
 import { parts, type Part } from './models';
 import { U } from './shared';
 
 // 걷기 모드의 주인공. 모양은 models/kid.sculta, 여기서는 뼈·툰 셰이더·얼굴·걸음·흔들림을 맡는다. 앞은 +z, 단위는 m.
 const KIND: Record<string, number> = { face: 0, skin: 1, hair: 2, jersey: 3, sleeve: 4, pants: 5, rib: 6, bag: 7, dark: 8, sock: 9, strap: 10, rubber: 11, cord: 12, silver: 13 };
-const HAIR = 8, HIP = .62, ANKLE = .09, THIGH = .25, SHIN = .28, BALL = .125, FOOT = { x: .080, z: -.004 };
-const X = new THREE.Vector3(1, 0, 0), smooth = THREE.MathUtils.smoothstep;
+const UP = new THREE.Vector3(0, 1, 0), turn = new THREE.Quaternion(), smooth = THREE.MathUtils.smoothstep;
 
-/** 이름, 부모, 관절 위치 */
-const BONES: [string, string, number, number, number][] = [
-  ['hips', '', 0, .66, 0], ['spine', 'hips', 0, .80, 0], ['chest', 'spine', 0, .93, 0], ['neck', 'chest', 0, 1.08, 0], ['head', 'neck', 0, 1.125, 0],
-  ...[-1, 1].flatMap(s => { const k = s < 0 ? 'L' : 'R'; return [['arm' + k, 'chest', s * .110, 1.012, 0], ['fore' + k, 'arm' + k, s * .154, .83, 0], ['hand' + k, 'fore' + k, s * .201, .645, .004],
-    ['thigh' + k, 'hips', s * .068, HIP, 0], ['shin' + k, 'thigh' + k, s * .075, HIP - THIGH, 0], ['foot' + k, 'shin' + k, s * FOOT.x, ANKLE, FOOT.z]] as [string, string, number, number, number][]; }),
-  ['player', 'chest', 0, 1.05, .070], ['bag', 'chest', 0, 1.0, -.10],
-  ...Array.from({ length: HAIR }, (_, i) => { const a = hairAngle(i); return [`hair${i}`, 'head', Math.sin(a) * .115, 1.262, Math.cos(a) * .12] as [string, string, number, number, number]; }),
-];
-function hairAngle(i: number) { return .95 + i / (HAIR - 1) * (Math.PI * 2 - 1.9); }
 const ID = Object.fromEntries(BONES.map((b, i) => [b[0], i]));
 
 /** 몸 위의 자리로 정하는 뼈 가중치 */
@@ -41,8 +33,8 @@ function weights(part: string, x: number, y: number, z: number): [string, number
     return [['hips', 1 - hip], ['thighL', hip * (1 - side) * (1 - knee)], ['thighR', hip * side * (1 - knee)], ['shin' + s, hip * knee]];
   }
   if (part === 'hems') return [['shin' + s, 1]];
-  if (part === 'socks') return two('foot' + s, 'shin' + s, smooth(y, .085, .125));
-  if (/^(soles|strap)/.test(part)) return [['foot' + s, 1]];
+  if (part === 'socks' || /^(soles|strap)/.test(part)) { const toe = smooth(z, .055, .090), up = part === 'socks' ? smooth(y, .085, .125) : 0; return [['toe' + s, toe * (1 - up)], ['foot' + s, (1 - toe) * (1 - up)], ['shin' + s, up]]; }
+  if (/^web/.test(part)) return two('spine', 'bag', 1 - smooth(z, -.09, .03));
   const a = smooth(y, .72, .80), b = smooth(y, .86, .96); return [['hips', 1 - a], ['spine', a * (1 - b)], ['chest', a * b]];
 }
 
@@ -164,6 +156,13 @@ function materials() {
   return [toon, line] as const;
 }
 
+/** 한 바퀴 중 t(0~1) 때의 자세. 프레임 사이는 이어서 섞는다 */
+const poses = [0, 1, 2].map(() => ({ hips: new THREE.Vector3(), q: motion.bones.map(() => new THREE.Quaternion()) })), to = new THREE.Quaternion();
+function sample(fr: number[][][], t: number, slot: number) {
+  const n = fr.length, f = t * n, i = Math.floor(f) % n, u = f - Math.floor(f), a = fr[i], b = fr[(i + 1) % n], p = poses[slot];
+  p.hips.fromArray(a[0]).lerp(new THREE.Vector3().fromArray(b[0]), u); p.q.forEach((q, k) => q.fromArray(a[k + 1]).slerp(to.fromArray(b[k + 1]), u).normalize()); return p;
+}
+
 /** 관절 하나짜리 용수철: 애니메이션된 몸이 있을 자리로 끌려간다 */
 interface Spring { bone: THREE.Bone; at: THREE.Vector3; tip: THREE.Vector3; len: number; k: number; z: number; max: number; pos: THREE.Vector3; vel: THREE.Vector3; goal: THREE.Vector3; out: THREE.Vector3 | null }
 
@@ -182,34 +181,17 @@ export class Kid {
     add('player', [0, -.238, .057], 9, .22, .5, new THREE.Vector3(0, 0, 1)); add('bag', [0, -.16, -.05], 26, .35, .10, new THREE.Vector3(0, 0, -1));
   }
 
-  /** 한쪽 발: 딛는 동안은 땅과 똑같은 거리만큼 뒤로 가고, 나머지 동안 앞으로 되돌아온다 */
-  private foot(ph: number, stride: number, D: number, lift: number) {
-    const reach = stride * D / 2, off = .5, roll = (s: number) => off * smooth(s, .55, 1.05);
-    const on = (s: number) => { const p = roll(s); return { z: lerp(reach, -reach, s) + BALL + ANKLE * Math.sin(p) - BALL * Math.cos(p), y: ANKLE * Math.cos(p) + BALL * Math.sin(p), p }; };
-    if (ph < D) return on(ph / D);
-    const u = (ph - D) / (1 - D), a = on(1), b = on(0), m = -stride * (1 - D) * .42, h = u * u * (3 - 2 * u);
-    return { z: lerp(a.z, b.z, h) + (u * (1 - u) * (1 - u) - u * u * (1 - u)) * m, y: lerp(a.y, b.y, h) + lift * Math.sin(Math.PI * Math.pow(u, .85)) ** 1.4, p: a.p * (1 - h) + .55 * Math.sin(Math.PI * u) * (1 - u) - .12 * Math.sin(Math.PI * u) * u };
-  }
-
   update(dt: number, m: Move) {
     const b = this.b, l = this.last ?? m, moved = Math.hypot(m.x - l.x, m.z - l.z), d = moved > 1 ? 0 : moved, v = dt > 0 ? d / dt : 0; this.last = { ...m }; this.t += dt; const t = this.t;
-    this.go = THREE.MathUtils.damp(this.go, clamp(v / 1.8, 0, 1), 14, dt); if (v > .5) this.fast = THREE.MathUtils.damp(this.fast, clamp((v - 2.7) / 2.16, 0, 1), 8, dt);
-    const g = this.go, f = this.fast, stride = lerp(1.62, 2.40, f), D = lerp(.26, .175, f), lift = lerp(.13, .22, f); this.ph = (this.ph + d / stride) % 1; const ph = this.ph;
-    const c1 = Math.cos((ph - D / 2) * Math.PI * 2), c2 = Math.cos((ph - D / 2) * Math.PI * 4), idle = 1 - g, breath = Math.sin(t * 1.9), sway = Math.sin(t * .62);
+    // 대기 → 걷기 → 달리기를 섞는다. 걷기와 달리기는 같은 발이 앞에 있는 순간을 0으로 맞춰 두었고, 간 거리만큼만 넘어가 발이 미끄러지지 않는다
+    this.go = THREE.MathUtils.damp(this.go, clamp(v / 1.2, 0, 1), 12, dt); if (v > .3) this.fast = THREE.MathUtils.damp(this.fast, smooth(v, 1.6, 2.6), 9, dt);
+    const g = this.go, { idle, walk, run } = motion.clips; this.ph = (this.ph + d / lerp(walk.stride, run.stride, this.fast)) % 1;
     this.root.position.set(m.x, m.y, m.z); this.root.rotation.y = m.face;
-    const drop = g * (.052 + lerp(.020, .028, f) * c2) + idle * (.004 + .002 * breath);
-    b.hips.position.set(idle * sway * .010, .66 - drop, 0); b.hips.rotation.set(0, g * c1 * .13, idle * sway * .025 + g * c1 * -.03);
-    b.spine.rotation.set(g * lerp(.07, .16, f), g * -c1 * .11, idle * -sway * .022 + g * c1 * .02); b.chest.rotation.set(idle * (.012 * breath - .01) + g * lerp(.05, .10, f), g * -c1 * .16, idle * -sway * .012 + g * c1 * .015);
+    const A = sample(idle.frames, t / idle.secs % 1, 0), B = sample(walk.frames, this.ph, 1), C = sample(run.frames, this.ph, 2); B.hips.lerp(C.hips, this.fast); A.hips.lerp(B.hips, g);
+    b.hips.position.set(A.hips.x, .66 + A.hips.y, A.hips.z); motion.bones.forEach((n, i) => b[n].quaternion.copy(A.q[i]).slerp(B.q[i].slerp(C.q[i], this.fast), g));
+    // 가만히 있을 때는 이따금 옆을 본다
     this.look = THREE.MathUtils.damp(this.look, g > .2 ? 0 : Math.sin(t * .37) > .55 ? .42 : Math.sin(t * .37 + 2.2) > .7 ? -.38 : 0, 3.2, dt);
-    b.neck.rotation.set(g * lerp(-.05, -.11, f), g * c1 * .07 + this.look * .35, 0); b.head.rotation.set(g * (lerp(-.05, -.12, f) + .025 * c2) + idle * (.015 * Math.sin(t * 1.9 - .8) + .02), g * c1 * .06 + this.look * .65, this.look * .12 + idle * sway * .02);
-    [-1, 1].forEach(s => {
-      const k = s < 0 ? 'L' : 'R', q = this.foot((ph + (s < 0 ? 0 : .5)) % 1, stride, D, lift), z = lerp(s * -.012, q.z, g), y = lerp(ANKLE, q.y, g), p = q.p * g;
-      const j = new THREE.Vector3(s * .068, HIP - .66, 0).applyEuler(b.hips.rotation).add(b.hips.position), dz = z - j.z, dy = j.y - y, L = clamp(Math.hypot(dz, dy), .16, THIGH + SHIN - .0008), a = Math.atan2(dz, dy), h = Math.acos(clamp((THIGH * THIGH + L * L - SHIN * SHIN) / (2 * THIGH * L), -1, 1)), kn = Math.PI - Math.acos(clamp((THIGH * THIGH + SHIN * SHIN - L * L) / (2 * THIGH * SHIN), -1, 1));
-      b['thigh' + k].quaternion.setFromAxisAngle(X, -(a + h)).premultiply(b.hips.quaternion.clone().invert()); b['shin' + k].rotation.x = kn; b['foot' + k].rotation.x = p + a + h - kn;
-      // 팔은 같은 쪽 다리와 반대로, 팔꿈치는 조금 늦게
-      const sw = Math.cos((ph - D / 2 + (s < 0 ? 0 : .5) - .03) * Math.PI * 2), w = -sw * lerp(.44, .80, f);
-      b['arm' + k].rotation.set(g * (w + .12) + idle * (.03 * breath * .5 + .02), g * -s * .15, s * (g * .02 - idle * .015)); b['fore' + k].rotation.set(-(g * (lerp(1.22, 1.5, f) - .28 * w) + idle * .20), g * -s * .35, 0); b['hand' + k].rotation.set(-.08 * idle, 0, s * -.05);
-    });
+    b.neck.quaternion.multiply(turn.setFromAxisAngle(UP, this.look * .35)); b.head.quaternion.multiply(turn.setFromAxisAngle(UP, this.look * .65));
     this.root.updateMatrixWorld(true); this.swing(dt); this.face(dt);
   }
 

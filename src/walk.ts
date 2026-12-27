@@ -21,9 +21,9 @@ export class Walk {
   /** 발 딛는 높이. 필로티 아래에서는 바닥판 위 */
   private floor(x: number, z: number) { const h = this.v.houseAt(x, z, .15); return h?.piloti ? this.v.houses.get(h.id)!.base + .05 : this.v.surface(x, z); }
   update(dt: number, cam: THREE.PerspectiveCamera) {
-    const k = this.keys, f = +(k.has('w') || k.has('arrowup')) - +(k.has('s') || k.has('arrowdown')), s = +(k.has('d') || k.has('arrowright')) - +(k.has('a') || k.has('arrowleft')), run = k.has('shift') ? 1.8 : 1;
+    const k = this.keys, f = +(k.has('w') || k.has('arrowup')) - +(k.has('s') || k.has('arrowdown')), s = +(k.has('d') || k.has('arrowright')) - +(k.has('a') || k.has('arrowleft')), speed = k.has('shift') ? 3.2 : 1.4;
     if (f || s) {
-      const a = this.yaw + Math.atan2(-s, f), sp = 2.7 * run * dt, dx = -Math.sin(a) * sp, dz = -Math.cos(a) * sp;
+      const a = this.yaw + Math.atan2(-s, f), sp = speed * dt, dx = -Math.sin(a) * sp, dz = -Math.cos(a) * sp;
       if (this.free(this.x + dx, this.z)) this.x += dx; if (this.free(this.x, this.z + dz)) this.z += dz;
       let d = a - this.face; d = Math.atan2(Math.sin(d), Math.cos(d)); this.face += d * Math.min(1, dt * 11);
     }

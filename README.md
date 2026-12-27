@@ -67,7 +67,7 @@ Task가 없으면 `npm ci` 후 `npm run dev`로 실행합니다.
 
 모델은 `models/*.sculta` 코드에서 GLB로, 텍스처는 Draw Things로 생성한 그림을 이음매 없이 다듬어 만듭니다. 게임은 이 부품을 층과 칸 단위로 조립해 건물을 세웁니다. 텍스처마다 프롬프트·시드·모델을 `textures-src/provenance.json`에 기록해 두고, `task check`가 결과물이 원본에서 그대로 다시 만들어지는지 확인합니다.
 
-걷기 모드의 주인공은 Draw Things로 그린 기준 그림(`reference/`)을 재서 `models/kid.sculta`로 만들고, 뼈대·툰 셰이더·걸음은 `src/render/kid.ts`가 맡습니다. `node e2e/studio.mjs`를 실행하면 정면·옆·뒤·얼굴·달리기 모습을 `e2e/out/kid-*.png`로 찍어 확인할 수 있습니다. 만드는 순서는 [anime-character-in-code](https://github.com/andrewtdiz/anime-pilot) 스킬을 따랐습니다.
+걷기 모드의 주인공은 Draw Things로 그린 기준 그림(`reference/`)을 재서 `models/kid.sculta`로 만들고, 뼈대·툰 셰이더는 `src/render/kid.ts`가 맡습니다. 걷기·달리기·대기 동작은 [Mixamo](https://www.mixamo.com) 모션캡처를 주인공 체형에 맞게 옮긴 것입니다. three.js 예제 모델 [Xbot.glb](https://github.com/mrdoob/three.js/blob/r188/examples/models/gltf/Xbot.glb)를 내려받아 `node scripts/motions.mjs <Xbot.glb>`를 실행하면 `src/render/kid-motion.json`이 다시 만들어집니다. `node e2e/studio.mjs`를 실행하면 정면·옆·뒤·얼굴·달리기 모습을 `e2e/out/kid-*.png`로 찍어 확인할 수 있습니다. 만드는 순서는 [anime-character-in-code](https://github.com/andrewtdiz/anime-pilot) 스킬을 따랐습니다.
 
 ```sh
 task models                  # 모델 전체 다시 만들기
@@ -94,4 +94,4 @@ Draw Things → textures-src/*.png → textures.py → public/textures/*.png ┘
 
 ## 참고
 
-[Tidenook](https://meshy.land/ko/games/tidenook-xlfcimaf26dv)의 구성과 분위기를 참고했습니다. 코드와 에셋은 복사하지 않고 새로 만들었습니다. 간판의 상호는 모두 지어낸 것입니다.
+[Tidenook](https://meshy.land/ko/games/tidenook-xlfcimaf26dv)의 구성과 분위기를 참고했습니다. Tidenook의 코드와 에셋은 복사하지 않고 새로 만들었습니다. 간판의 상호는 모두 지어낸 것입니다.

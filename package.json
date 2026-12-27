@@ -1,0 +1,32 @@
+{
+  "name": "island-maker2",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build --base=./",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "models": "node scripts/build-models.mjs",
+    "textures": "uv run --quiet --with pillow --with numpy scripts/textures.py gen",
+    "check:models": "node scripts/build-models.mjs --check",
+    "check:textures": "uv run --quiet --with pillow --with numpy scripts/textures.py check",
+    "e2e": "node e2e/play.mjs",
+    "e2e:perf": "node e2e/perf.mjs",
+    "check:mood": "node e2e/mood.mjs"
+  },
+  "dependencies": {
+    "@fontsource/black-han-sans": "^6.0.0",
+    "@fontsource/do-hyeon": "^6.0.0",
+    "@fontsource/jua": "^6.0.0",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/three": "^0.188.0",
+    "playwright-core": "^1.66.1",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  }
+}

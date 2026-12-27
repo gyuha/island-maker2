@@ -1,0 +1,91 @@
+# 명령의 실제 내용은 package.json에 있고, 여기서는 이름과 선행 작업만 이어 준다.
+version: '3'
+
+tasks:
+  default:
+    desc: 명령 목록 출력
+    silent: true
+    cmd: task --list --sort none
+
+  setup:
+    desc: 의존성 설치 (package-lock.json이 바뀌었을 때만)
+    run: once
+    sources: [package.json, package-lock.json]
+    generates: [node_modules/.package-lock.json]
+    cmd: npm ci
+
+  dev:
+    desc: 게임 실행 (개발 서버)
+    deps: [setup]
+    interactive: true
+    cmd: npm run dev
+
+  build:
+    desc: 타입 검사 + 배포용 빌드 (dist/)
+    run: once
+    deps: [setup]
+    cmd: npm run build
+
+  preview:
+    desc: 빌드본 실행
+    deps: [build]
+    interactive: true
+    cmd: npm run preview
+
+  test:
+    desc: 단위 테스트
+    deps: [setup]
+    cmd: npm test
+
+  models:
+    desc: sculta 소스(models/*.sculta)에서 GLB 다시 만들기
+    deps: [setup]
+    cmd: npm run models
+
+  textures:
+    desc: "Draw Things로 텍스처 생성, 이름을 주면 그것만 다시 (예: task textures -- brick tile)"
+    cmd: npm run textures -- {{.CLI_ARGS}}
+
+  check:models:
+    desc: 모델이 sculta 소스와 일치하는지 검사
+    deps: [setup]
+    cmd: npm run check:models
+
+  check:textures:
+    desc: 텍스처의 생성 기록·재현성·이음매 검사
+    cmd: npm run check:textures
+
+  e2e:
+    desc: 실제 Chrome에서 마우스·키보드 조작 검사
+    deps: [build]
+    cmd: npm run e2e
+
+  e2e:perf:
+    desc: 평균 fps와 콘솔 오류 검사
+    deps: [build]
+    cmd: npm run e2e:perf
+
+  check:mood:
+    desc: 원본 타이틀과의 색·명암 비교
+    deps: [build]
+    cmd: npm run check:mood
+
+  check:
+    desc: 전체 검사 (fps 측정이 흔들리지 않게 성능은 따로 실행)
+    deps: [test, 'check:models', 'check:textures', e2e]
+    cmds:
+      - task: e2e:perf
+      - task: check:mood
+
+  deploy:
+    desc: 빌드본을 GitHub Pages에 배포 (gh-pages 브랜치를 새 빌드로 교체)
+    deps: [build]
+    env:
+      GIT_INDEX_FILE: '{{.ROOT_DIR}}/.git/pages-index'
+    cmds:
+      - touch dist/.nojekyll
+      - rm -f .git/pages-index
+      - git --work-tree=dist add --all --force .
+      # 커밋을 못 만들면 멈춘다(빈 값을 푸시하면 원격 브랜치가 지워진다)
+      - tree=$(git write-tree) && commit=$(git commit-tree "$tree" -m '배포') && git push --force origin "$commit:refs/heads/gh-pages"
+      - defer: rm -f .git/pages-index

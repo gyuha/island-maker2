@@ -1,0 +1,15 @@
+node_modules/
+dist/
+.DS_Store
+.cache/
+.task/
+e2e/out/
+
+# forge 루프 상태는 제외하고 영속 문서만 추적
+.forge/*
+!.forge/CONTEXT.md
+!.forge/adr/
+!.forge/retro/
+!.forge/followups.md
+!.forge/config.json
+!.forge/branch/

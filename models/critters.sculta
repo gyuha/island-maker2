@@ -1,0 +1,47 @@
+# 동물과 산책하는 아이. 이름은 종류__부위. 앞은 -y. 다리·머리는 pivot을 중심으로 돈다.
+def quad(p=1) = p
+def leg(x=0,y=0,h=0.3,r=0.055) = cone(r*0.85,r*1.25,h,segs=10,at=(x,y,h/2)) | add(sphere(r*1.05,segs=10,at=(x,y-r*0.4,r*0.8)))
+
+dog__body = sphere(0.2,segs=18) | scale(0.95,1.75,1) | move(0,0.02,0.46) | add(sphere(0.17,segs=16,at=(0,-0.22,0.52))) | mat("fur", color=(1,1,1))
+dog__head = sphere(0.17,segs=18,at=(0,-0.42,0.72)) | add(sphere(0.09,segs=14) | scale(0.9,1.35,0.8) | move(0,-0.57,0.67)) | add([cone(0.07,0.01,0.16,segs=8,at=(x,-0.38,0.9)) for x in [-0.1,0.1]]) | pivot((0,-0.3,0.62)) | mat("fur", color=(1,1,1))
+dog__face = sphere(0.035,segs=10,at=(0,-0.69,0.7)) | add([sphere(0.023,segs=10,at=(x,-0.57,0.77)) for x in [-0.07,0.07]]) | pivot((0,-0.3,0.62)) | mat("ink", color=(0.08,0.07,0.07))
+dog__legfl = leg(-0.1,-0.22,0.36) | pivot((-0.1,-0.22,0.36)) | mat("fur", color=(1,1,1))
+dog__legfr = leg(0.1,-0.22,0.36) | pivot((0.1,-0.22,0.36)) | mat("fur", color=(1,1,1))
+dog__legbl = leg(-0.1,0.25,0.36) | pivot((-0.1,0.25,0.36)) | mat("fur", color=(1,1,1))
+dog__legbr = leg(0.1,0.25,0.36) | pivot((0.1,0.25,0.36)) | mat("fur", color=(1,1,1))
+dog__tail = tube([(0,0.33,0.55),(0,0.46,0.68),(0,0.44,0.82),(0,0.33,0.84)],r=0.045) | pivot((0,0.33,0.55)) | mat("fur", color=(1,1,1))
+
+cat__body = sphere(0.14,segs=18) | scale(0.9,1.9,1) | move(0,0.02,0.31) | mat("fur", color=(1,1,1))
+cat__head = sphere(0.13,segs=18,at=(0,-0.31,0.46)) | add([cone(0.055,0.005,0.11,segs=6,at=(x,-0.3,0.6)) for x in [-0.075,0.075]]) | pivot((0,-0.22,0.38)) | mat("fur", color=(1,1,1))
+cat__face = sphere(0.016,segs=8,at=(0,-0.435,0.45)) | add([sphere(0.02,segs=10,at=(x,-0.42,0.49)) for x in [-0.05,0.05]]) | pivot((0,-0.22,0.38)) | mat("ink", color=(0.08,0.07,0.07))
+cat__legfl = leg(-0.07,-0.17,0.24,0.038) | pivot((-0.07,-0.17,0.24)) | mat("fur", color=(1,1,1))
+cat__legfr = leg(0.07,-0.17,0.24,0.038) | pivot((0.07,-0.17,0.24)) | mat("fur", color=(1,1,1))
+cat__legbl = leg(-0.07,0.2,0.24,0.038) | pivot((-0.07,0.2,0.24)) | mat("fur", color=(1,1,1))
+cat__legbr = leg(0.07,0.2,0.24,0.038) | pivot((0.07,0.2,0.24)) | mat("fur", color=(1,1,1))
+cat__tail = tube([(0,0.25,0.36),(0,0.4,0.42),(0,0.46,0.58),(0,0.4,0.7)],r=0.026) | pivot((0,0.25,0.36)) | mat("fur", color=(1,1,1))
+
+hen__body = sphere(0.16,segs=18) | scale(0.85,1.25,1) | move(0,0,0.29) | add(cone(0.11,0.02,0.22,segs=10) | rot(-55,0,0) | move(0,0.2,0.4)) | mat("fur", color=(1,1,1))
+hen__head = cone(0.085,0.06,0.2,segs=12,at=(0,-0.15,0.45)) | add(sphere(0.075,segs=14,at=(0,-0.16,0.55))) | pivot((0,-0.12,0.38)) | mat("fur", color=(1,1,1))
+hen__comb = box(0.025,0.12,0.07,at=(0,-0.15,0.64)) | add(sphere(0.03,segs=8,at=(0,-0.23,0.48))) | pivot((0,-0.12,0.38)) | mat("comb", color=(0.82,0.12,0.08))
+hen__face = cone(0.025,0.003,0.07,segs=8) | rot(90,0,0) | move(0,-0.26,0.54) | pivot((0,-0.12,0.38)) | mat("beak", color=(0.92,0.62,0.15))
+hen__legfl = cyl(0.012,0.18,segs=6,at=(-0.055,0,0.09)) | add(box(0.06,0.1,0.015,at=(-0.055,-0.025,0.008))) | pivot((-0.055,0,0.18)) | mat("beak", color=(0.92,0.62,0.15))
+hen__legfr = cyl(0.012,0.18,segs=6,at=(0.055,0,0.09)) | add(box(0.06,0.1,0.015,at=(0.055,-0.025,0.008))) | pivot((0.055,0,0.18)) | mat("beak", color=(0.92,0.62,0.15))
+
+gull__body = sphere(0.13,segs=16) | scale(0.8,1.9,0.85) | move(0,0,0.27) | add(sphere(0.085,segs=14,at=(0,-0.22,0.37))) | mat("fur", color=(1,1,1))
+gull__face = cone(0.022,0.003,0.1,segs=8) | rot(90,0,0) | move(0,-0.34,0.36) | mat("beak", color=(0.92,0.62,0.15))
+gull__wingl = sheet([[(-0.07,-0.14,0.31),(-0.07,0.14,0.31)],[(-0.4,-0.16,0.35),(-0.4,0.1,0.35)],[(-0.78,0.0,0.31),(-0.78,0.08,0.31)]],t=0.018) | pivot((-0.07,0,0.31)) | mat("gullwing", color=(0.62,0.66,0.7))
+gull__wingr = sheet([[(0.07,-0.14,0.31),(0.07,0.14,0.31)],[(0.4,-0.16,0.35),(0.4,0.1,0.35)],[(0.78,0.0,0.31),(0.78,0.08,0.31)]],t=0.018) | pivot((0.07,0,0.31)) | mat("gullwing", color=(0.62,0.66,0.7))
+gull__legfl = cyl(0.01,0.16,segs=6,at=(-0.04,0,0.08)) | pivot((-0.04,0,0.16)) | mat("beak", color=(0.92,0.62,0.15))
+gull__legfr = cyl(0.01,0.16,segs=6,at=(0.04,0,0.08)) | pivot((0.04,0,0.16)) | mat("beak", color=(0.92,0.62,0.15))
+
+# 산책하는 아이: 운동복에 책가방
+kid__body = cone(0.17,0.13,0.42,segs=16,at=(0,0,0.67)) | bevel(top_rim,0.04) | mat("jersey", color=(0.16,0.3,0.55))
+kid__stripe = cone(0.176,0.172,0.05,segs=16,at=(0,0,0.55)) | mat("white", color=(0.95,0.95,0.92))
+kid__bag = box(0.26,0.13,0.32,at=(0,0.19,0.7)) | bevel(all,0.04) | mat("bagred", color=(0.8,0.24,0.18))
+kid__head = sphere(0.17,segs=20,at=(0,0,1.04)) | mat("skin", color=(0.95,0.78,0.64))
+kid__hair = sphere(0.186,segs=20,at=(0,0.015,1.065)) | cut(box(0.5,0.3,0.3,at=(0,-0.2,0.98))) | mat("hair", color=(0.1,0.08,0.07))
+kid__face = sphere(0.02,segs=8,at=(-0.06,-0.158,1.03)) | add(sphere(0.02,segs=8,at=(0.06,-0.158,1.03))) | mat("ink", color=(0.08,0.07,0.07))
+kid__arml = cone(0.04,0.055,0.36,segs=10,at=(-0.185,0,0.66)) | pivot((-0.185,0,0.83)) | mat("jersey", color=(0.16,0.3,0.55))
+kid__armr = cone(0.04,0.055,0.36,segs=10,at=(0.185,0,0.66)) | pivot((0.185,0,0.83)) | mat("jersey", color=(0.16,0.3,0.55))
+kid__legfl = cone(0.055,0.075,0.42,segs=10,at=(-0.08,0,0.27)) | add(box(0.1,0.2,0.09,at=(-0.08,-0.03,0.045))) | pivot((-0.08,0,0.48)) | mat("pants", color=(0.2,0.24,0.34))
+kid__legfr = cone(0.055,0.075,0.42,segs=10,at=(0.08,0,0.27)) | add(box(0.1,0.2,0.09,at=(0.08,-0.03,0.045))) | pivot((0.08,0,0.48)) | mat("pants", color=(0.2,0.24,0.34))

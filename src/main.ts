@@ -22,14 +22,14 @@ const KEY = 'seomdongne-v1', canvas = document.querySelector<HTMLCanvasElement>(
 async function start() {
   title.querySelector('h1')!.innerHTML = [...'섬동네'].map((c, i) => `<b style="--c:${['#ef6f5b', '#ffcf4d', '#8cc56b'][i]};--i:${i}">${c}</b>`).join('');
   const r = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.info.autoReset = false;
-  U.uNoise.value = noiseTexture(); await loadModels(['kit', 'props', 'critters', 'flora']); bar(.4);
+  U.uNoise.value = noiseTexture(); await loadModels(['kit', 'props', 'critters', 'flora', 'kid']); bar(.4);
   await Promise.all([document.fonts.load('82px "Black Han Sans"', '행복슈퍼'), document.fonts.load('82px "Do Hyeon"', '별나라'), document.fonts.load('40px "Jua"', '섬동네')]); bar(.55);
 
   const scene = new THREE.Scene(), orbit = new Orbit(), post = new Post(), state = new State(), dome = makeSky(scene); makeSea(scene); const view = new View(scene, state), env = new Env(r, scene, dome, view.ground, post);
   let saved: string | null = null; try { saved = localStorage.getItem(KEY); } catch { /* 저장소를 못 쓰면 저장 없이 진행 */ }
   if (saved) try { const d = state.load(saved); env.season = d.season ?? 0; env.hour = d.hour ?? 16.7; } catch (e) { console.warn('저장본을 읽지 못해 처음 섬으로 시작합니다', e); starter(state); } else starter(state);
   view.season = env.season; env.snap();
-  const game = new Game(state, view, orbit, canvas), walk = new Walk(view), save = () => { try { localStorage.setItem(KEY, state.save({ season: env.season, hour: env.hour })); } catch { ui.tip('브라우저 저장 공간이 부족해요'); } };
+  const game = new Game(state, view, orbit, canvas), walk = new Walk(view, scene), save = () => { try { localStorage.setItem(KEY, state.save({ season: env.season, hour: env.hour })); } catch { ui.tip('브라우저 저장 공간이 부족해요'); } };
   const setWalk = (on: boolean) => { if (on && !walk.enter(orbit.target.x, orbit.target.z + 9)) return; walk.on = on; walk.keys.clear(); if (on) { game.select(null); walk.yaw = walk.face = orbit.yaw; ui.tip('W A S D로 걷고, 끌어서 둘러봐요. Esc로 나와요'); } document.body.classList.toggle('walking', on); };
   view.update(0, orbit.target, innerHeight); await Promise.all(texReady); bar(.8);
   const ui = new UI(game, env, new Thumbs(r), {
@@ -57,7 +57,7 @@ async function start() {
     const dt = still ? 0 : Math.min(.05, (now - last) / 1000), real = now - last; if (!still) last = now; U.uTime.value += dt;
     const w = innerWidth, h = innerHeight, pr = Math.min(devicePixelRatio, 1.5) * scale; if (r.getPixelRatio() !== pr || canvas.clientWidth !== w || canvas.clientHeight !== h || post.w === 0) { r.setPixelRatio(pr); r.setSize(w, h); orbit.cam.aspect = w / h; orbit.cam.updateProjectionMatrix(); }
     post.resize(canvas.width, canvas.height); game.tick(dt); if (walk.on) walk.update(dt, orbit.cam); else orbit.update(dt); orbit.cam.updateMatrixWorld();
-    const f = walk.on ? new THREE.Vector3(walk.x, walk.y, walk.z) : orbit.target; view.update(dt, f, canvas.height, I => walk.draw(I)); env.update(dt, f, walk.on ? 26 : Math.min(60, Math.max(26, orbit.dist * .62)));
+    const f = walk.on ? new THREE.Vector3(walk.x, walk.y, walk.z) : orbit.target; walk.draw(dt); view.update(dt, f, canvas.height); env.update(dt, f, walk.on ? 26 : Math.min(60, Math.max(26, orbit.dist * .62)));
     post.focus = walk.on ? walk.dist : orbit.focus; post.blur = walk.on ? .35 : 1; post.flash = Math.max(0, post.flash - dt * 2.4);
     const R = { isle: game.opt.isleR, land: game.opt.landR, erase: game.opt.eraseR, plant: game.opt.plantR * 5 }[game.tool as string]; ring.visible = !!R && !!game.hover && !walk.on; if (R && game.hover) { ring.position.set(game.hover.x, Math.max(view.surface(game.hover.x, game.hover.z), 0) + .15, game.hover.z); ring.scale.setScalar(R); }
     r.info.reset(); post.render(r, scene, orbit.cam, U.uTime.value); stats.calls = r.info.render.calls; stats.tris = r.info.render.triangles; if (!walk.on) ui.placeHandles(orbit.cam, w, h);

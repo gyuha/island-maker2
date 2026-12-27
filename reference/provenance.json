@@ -1,0 +1,18 @@
+{
+ "generator": "Draw Things",
+ "model": "qwen_image_2.1_turbo_q6p.ckpt",
+ "body": {
+  "prompt": "Character turnaround model sheet: three full body standing views side by side of the same character, front view, side view, back view. a cheerful Korean neighbourhood schoolkid in the early 2000s, chin-length black bob hair with straight blunt bangs, large friendly brown eyes, loose navy blue zip-up tracksuit jacket with high collar and two white stripes down the sleeves, matching loose navy track pants with two white side stripes rolled at the ankle, white crew socks, blue rubber slide slippers with white stripes, small red school backpack with two shoulder straps, small silver mp3 player hanging on a white cord around the neck. Five heads tall stylised proportions, orthographic, no perspective, same scale, feet on one line, relaxed A-pose with arms slightly away from the body, neutral pose. Flat even light, plain mid grey background, no floor shadow, no text, no labels. Clean anime cel shading with thin dark outlines.",
+  "width": 1216,
+  "height": 832,
+  "seed": 2003,
+  "steps": 10
+ },
+ "head": {
+  "prompt": "Character head and shoulders turnaround model sheet: four busts side by side of the same character, front view, three-quarter view, side profile view, back view, eyes level on one line. a cheerful Korean neighbourhood schoolkid in the early 2000s, chin-length black bob hair with straight blunt bangs, large friendly brown eyes, loose navy blue zip-up tracksuit jacket with high collar and two white stripes down the sleeves, matching loose navy track pants with two white side stripes rolled at the ankle, white crew socks, blue rubber slide slippers with white stripes, small red school backpack with two shoulder straps, small silver mp3 player hanging on a white cord around the neck. Gentle small smile. Orthographic, flat even light, plain mid grey background, no text, no labels. Clean anime cel shading with thin dark outlines, crisp two-tone hair with pale highlight band.",
+  "width": 1216,
+  "height": 640,
+  "seed": 2004,
+  "steps": 10
+ }
+}

@@ -10,7 +10,7 @@
 
 | 건물 고치기 | 필로티 아래 걷기 |
 |---|---|
-| ![건물 층수와 필로티를 고치는 화면](docs/edit.jpg) | ![필로티 주차장 앞을 걷는 화면](docs/walk.jpg) |
+| ![건물 층수와 필로티를 고치는 화면](docs/edit.jpg) | ![필로티 주차장 앞에 선 주인공](docs/walk.jpg) |
 
 | 밤 | 가을 | 겨울 |
 |---|---|---|
@@ -67,6 +67,8 @@ Task가 없으면 `npm ci` 후 `npm run dev`로 실행합니다.
 
 모델은 `models/*.sculta` 코드에서 GLB로, 텍스처는 Draw Things로 생성한 그림을 이음매 없이 다듬어 만듭니다. 게임은 이 부품을 층과 칸 단위로 조립해 건물을 세웁니다. 텍스처마다 프롬프트·시드·모델을 `textures-src/provenance.json`에 기록해 두고, `task check`가 결과물이 원본에서 그대로 다시 만들어지는지 확인합니다.
 
+걷기 모드의 주인공은 Draw Things로 그린 기준 그림(`reference/`)을 재서 `models/kid.sculta`로 만들고, 뼈대·툰 셰이더·걸음은 `src/render/kid.ts`가 맡습니다. `node e2e/studio.mjs`를 실행하면 정면·옆·뒤·얼굴·달리기 모습을 `e2e/out/kid-*.png`로 찍어 확인할 수 있습니다. 만드는 순서는 [anime-character-in-code](https://github.com/andrewtdiz/anime-pilot) 스킬을 따랐습니다.
+
 ```sh
 task models                  # 모델 전체 다시 만들기
 task textures -- brick tile  # 고른 텍스처만 다시 생성
@@ -86,7 +88,7 @@ Draw Things → textures-src/*.png → textures.py → public/textures/*.png ┘
 | `src/render/` | Three.js 렌더링, 하늘·바다·조명·후처리 셰이더 |
 | `src/ui/` | 도구줄, 아이콘, 썸네일 |
 | `src/game.ts`, `src/walk.ts` | 도구 조작, 걷기 |
-| `models/`, `textures-src/` | 에셋 원본 |
+| `models/`, `textures-src/`, `reference/` | 에셋 원본, 캐릭터 기준 그림 |
 | `scripts/` | 에셋 제작·검사 |
 | `tests/`, `e2e/` | 단위 테스트, 브라우저 검사 |
 

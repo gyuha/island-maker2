@@ -199,9 +199,9 @@ export class View {
   }
   petAt(ray: THREE.Ray) { return this.petList.find(p => ray.distanceToPoint(new THREE.Vector3(p.x, this.surface(p.x, p.z) + .4, p.z)) < .55); }
 
-  update(dt: number, center: THREE.Vector3, h: number, extra?: (I: Instances) => void) {
+  update(dt: number, center: THREE.Vector3, h: number) {
     this.light(center);
-    this.time += dt; this.refresh(); this.stepPets(dt); extra?.(this.pets); this.pets.end();
+    this.time += dt; this.refresh(); this.stepPets(dt); this.pets.end();
     for (const v of this.houses.values()) { const t = (this.time - v.born) / .85; v.g.scale.y = t < 1 ? Math.max(.02, 1 - Math.pow(2, -8 * t) * Math.cos(t * 8)) : 1; }
     const u = (this.fall.material as THREE.ShaderMaterial).uniforms, S = this.season; u.uC.value.copy(center); u.uH.value = h; u.uCol.value.set(['#ffd9e2', '#ffffff', '#e8a030', '#ffffff'][S]); u.uN.value = [.4, 0, .3, 1][S]; u.uV.value = [.8, 1, 1, 1.5][S]; u.uS.value = [.1, .1, .13, .12][S];
   }

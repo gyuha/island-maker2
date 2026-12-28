@@ -26,6 +26,16 @@ await step('필로티: 1층은 뚫려 있고 2층은 막혀 있다', async () =>
 await step('건물: 겹치거나 물 위에는 지을 수 없다', async () => { const k = (await objs('house')).length; await tool('house'); await ev(() => window.__game.game.select(null)); await drag([33.5, -9], [40, -14]); assert.equal((await objs('house')).length, k, '물 위에 지어짐'); await drag([30.5, 3.5], [25.5, 4.5]); assert.equal((await objs('house')).length, k, '겹쳐 지어짐'); });
 await step('담', async () => { await tool('wall'); await pick('wall', 'wblock'); await look(24, 6); await drag([19, 8.4], [29, 8.4]); const w = await objs('wall'); assert.equal(w.length, 1); assert.equal(w[0].kind, 'wblock'); });
 await step('길', async () => { await tool('path'); await pick('path', 'asphalt'); const k = (await objs('path')).length; await drag([19, 10.4], [30, 10.4]); const p = await objs('path'); assert.equal(p.length, k + 1); assert.equal(p.at(-1).kind, 'asphalt'); assert.ok(await ev(() => window.__game.view.ground.roadAt(25, 10.4)) > .9); });
+await step('아스팔트 선: 겹쳐 칠해도 바깥 윤곽에만 나온다', async () => {
+  const r = await ev(() => {
+    const { state, view } = window.__game, keep = state.objs.slice(), a = (w, pts) => state.add({ type: 'path', kind: 'asphalt', w, pts }), md = view.ground.md, M = 1024, px = 8; state.objs.length = 0;
+    a(2, [[-12, 0], [12, 0]]); a(2, [[0, -12], [0, 12]]); for (let i = 0; i < 6; i++) a(2, [[14, i * 1.8 - 5], [22, i * 1.8 - 5 + (i % 2) * .5]]); // 십자로, 그리고 조금씩 틈이 나게 채운 마당
+    const t = performance.now(); view.ground.paint(state.objs); const ms = performance.now() - t, v = (x, z) => md[(Math.floor((z + 64) * px) * M + Math.floor((x + 64) * px)) * 4]; let line = 0, inner = 0;
+    for (let y = 9; y < M - 9; y++) for (let x = 9; x < M - 9; x++) { const c = md[(y * M + x) * 4]; if (c < 187 || c > 235) continue; line++; let edge = false; for (let q = -4; q <= 4; q++) for (let p = -4; p <= 4; p++) if (md[((y + q) * M + x + p) * 4] < 128) edge = true; if (!edge) inner++; }
+    const out = { line, inner, ms, cross: v(0, 0), curb: v(0, 6), side: v(.8, 6), yard: [-4, -2, 0, 2].map(z => v(18, z)) }; state.objs.length = 0; state.objs.push(...keep); view.ground.paint(state.objs); return out;
+  });
+  assert.ok(r.line > 200, '선이 없음'); assert.equal(r.inner, 0, '안쪽에 선이 있음'); assert.equal(r.cross, 255); assert.equal(r.curb, 255); assert.ok(Math.abs(r.side - 211) < 25, '길 가장자리에 선이 없음'); assert.deepEqual(r.yard, [255, 255, 255, 255]); assert.ok(r.ms < 60, r.ms + 'ms');
+});
 await step('지형: 누르고 있으면 솟는다', async () => { await tool('land'); await pick('land', 'raise'); await look(0, -12, 46, 1.2); const y = await hAt(-6, -9); await m.move(...await at(-6, -9)); await m.move(...await at(-6, -9.1)); await m.down(); await page.waitForTimeout(500); await m.up(); await frame(); assert.ok(await hAt(-6, -9) > y + .4); });
 await step('물: 개울과 연못', async () => { await look(24, 6); await tool('water'); await pick('water', 'pond'); await drag([32, 5], [33.8, 5]); assert.equal((await objs('pond')).length, 1); await pick('water', 'stream'); await drag([18, 11.6], [24, 12.4], [31, 12.6]); assert.equal((await objs('stream')).length, 1); });
 await step('식물', async () => { await tool('plant'); await pick('plant', 'cherry'); const k = (await objs('plant')).length; await drag([31, -1], [33, 1]); assert.ok((await objs('plant')).length > k); });

@@ -23,13 +23,12 @@ export const toWorld = (h: House, x: number, z: number): P2 => { const c = Math.
 
 export class View {
   ground: Ground; inst: Instances; pets: Instances; houses = new Map<number, { g: THREE.Group; key: string; base: number; o: House; born: number }>(); decks: Deck[] = [];
-  petList: Pet[] = []; private water = new THREE.Group(); private marks: THREE.Mesh; private wires: THREE.LineSegments; private grass: THREE.InstancedMesh; private fall: THREE.Points;
+  petList: Pet[] = []; private water = new THREE.Group(); private wires: THREE.LineSegments; private grass: THREE.InstancedMesh; private fall: THREE.Points;
   private lamps = [0, 1, 2, 3].map(() => new THREE.PointLight('#ffb765', 0, 14, 1.8));
   private pop = new Map<number, number>(); time = 0; season = 0; dirty = { terrain: true, objs: true, grass: true }; private grassAt = 0;
 
   constructor(private scene: THREE.Scene, private st: State) {
     this.ground = new Ground(scene, st.terrain); this.inst = new Instances(scene); this.pets = new Instances(scene); scene.add(this.water);
-    this.marks = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .8, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 })); this.marks.receiveShadow = true; this.marks.frustumCulled = false; scene.add(this.marks);
     this.wires = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: '#23262a' })); this.wires.frustumCulled = false; scene.add(this.wires);
     this.scene.add(...this.lamps); this.grass = this.makeGrass(); this.fall = this.makeFall();
   }
@@ -52,7 +51,7 @@ export class View {
   refresh() {
     const D = this.dirty, st = this.st;
     if (D.terrain) { st.terrain.carve(st.objs); this.ground.update(); D.objs = true; }
-    if (D.objs) { this.ground.paint(st.objs); this.syncHouses(); this.buildWater(); this.buildMarks(); this.buildWires(); this.syncPets(); D.grass = true; this.grassAt = this.time + .18; }
+    if (D.objs) { this.ground.paint(st.objs); this.syncHouses(); this.buildWater(); this.buildWires(); this.syncPets(); D.grass = true; this.grassAt = this.time + .18; }
     const popping = [...this.pop].some(([, t]) => this.time - t < .7);
     if (D.objs || popping || this.pop.size) this.buildInstances();
     if (!popping) this.pop.clear();
@@ -126,22 +125,6 @@ export class View {
       }
       if (o.type === 'pond') { const y = pondLevel(T, o), P = [o.x, y, o.z], I: number[] = [], E = [0, 0, 0], n = 40; for (let i = 0; i <= n; i++) { const a = i / n * TAU; P.push(o.x + Math.cos(a) * (o.r + .5), y, o.z + Math.sin(a) * (o.r + .5)); E.push(1, 0, 0); if (i) I.push(0, i + 1, i); } add(P, I, E); }
     }
-  }
-
-  /** 아스팔트의 중앙선과 가장자리 선 */
-  private buildMarks() {
-    const P: number[] = [], C: number[] = [], N: number[] = [];
-    for (const o of this.st.get('path')) if (o.kind === 'asphalt') {
-      const pts = resample(o.pts, .6), y = (p: P2) => this.st.terrain.at(p[0], p[1]);
-      for (let i = 1; i < pts.length; i++) {
-        const a = pts[i - 1], b = pts[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / l, nz = (b[0] - a[0]) / l; if (y(a) < .3 || y(b) < .3) continue;
-        for (const [off, w, c, on] of [[0, .06, [.85, .58, .08], i % 5 < 3 && o.w > 2.6], [o.w / 2 - .22, .045, [.8, .8, .76], true], [.22 - o.w / 2, .045, [.8, .8, .76], true]] as [number, number, number[], boolean][]) {
-          if (!on) continue; const q = [[a, off - w], [a, off + w], [b, off + w], [a, off - w], [b, off + w], [b, off - w]] as [P2, number][];
-          for (const [p, k] of q) { const x = p[0] + nx * k, z = p[1] + nz * k; P.push(x, this.st.terrain.at(x, z) + .025, z); N.push(0, 1, 0); C.push(...c); }
-        }
-      }
-    }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); this.marks.geometry.dispose(); this.marks.geometry = g; this.marks.visible = P.length > 0; (this.marks.material as THREE.Material).side = THREE.DoubleSide;
   }
 
   /** 전봇대끼리, 그리고 가까운 건물까지 전선을 늘어뜨린다 */

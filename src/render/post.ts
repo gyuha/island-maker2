@@ -9,11 +9,12 @@ export class Post {
   focus = 30; blur = 1; exposure = 1; night = 0; w = 0; h = 0;
   private pAo = pass(`uniform sampler2D tD;uniform mat4 uPI;uniform vec2 uPx;uniform float uP;
     vec3 vp(vec2 u){float d=texture2D(tD,u).r;vec4 p=uPI*vec4(vec3(u,d)*2.-1.,1.);return p.xyz/p.w;}
-    void main(){vec3 p=vp(vUv);if(-p.z>220.){gl_FragColor=vec4(1.);return;}
-      vec3 r=vp(vUv+vec2(uPx.x,0.))-p,l=p-vp(vUv-vec2(uPx.x,0.)),t=vp(vUv+vec2(0.,uPx.y))-p,b=p-vp(vUv-vec2(0.,uPx.y));
+    // 절반 해상도의 픽셀 중심은 깊이 픽셀의 경계라, 중심으로 옮겨 읽지 않으면 행마다 다른 줄을 집어 가로줄이 생긴다
+    void main(){vec2 c=(floor(vUv/uPx+.25)+.5)*uPx;vec3 p=vp(c);if(-p.z>220.){gl_FragColor=vec4(1.);return;}
+      vec3 r=vp(c+vec2(uPx.x,0.))-p,l=p-vp(c-vec2(uPx.x,0.)),t=vp(c+vec2(0.,uPx.y))-p,b=p-vp(c-vec2(0.,uPx.y));
       vec3 n=normalize(cross(abs(r.z)<abs(l.z)?r:l,abs(t.z)<abs(b.z)?t:b));
       float a=fract(52.9829*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))))*6.283,o=0.;const float R=.95;
-      for(int i=0;i<14;i++){float f=(float(i)+.5)/14.;vec2 q=vec2(cos(a),sin(a))*sqrt(f)*min(R*uP/-p.z,.12);a+=2.39996;vec3 v=vp(vUv+q*vec2(uPx.x/uPx.y,1.))-p;float d2=dot(v,v);o+=max(0.,dot(v,n)-.03+p.z*.0006)/(d2+.06)*step(d2,R*R*2.);}
+      for(int i=0;i<14;i++){float f=(float(i)+.5)/14.;vec2 q=vec2(cos(a),sin(a))*sqrt(f)*min(R*uP/-p.z,.12);a+=2.39996;vec3 v=vp(c+q*vec2(uPx.x/uPx.y,1.))-p;float d2=dot(v,v);o+=max(0.,dot(v,n)-.03+p.z*.0006)/(d2+.06)*step(d2,R*R*2.);}
       gl_FragColor=vec4(clamp(1.-o*.115,0.,1.));}`, { tD: null, uPI: new THREE.Matrix4(), uPx: new THREE.Vector2(), uP: 1 });
   private pHalf = pass(`uniform sampler2D tC,tA,tD;uniform vec2 uPx;uniform float uN,uFr,uF,uB;
     float z(float d){return uN*uFr/(uFr-d*(uFr-uN));}

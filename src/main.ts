@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import '@fontsource/jua/korean-400.css'; import '@fontsource/jua/latin-400.css'; import '@fontsource/black-han-sans/korean-400.css'; import '@fontsource/black-han-sans/latin-400.css'; import '@fontsource/do-hyeon/korean-400.css'; import '@fontsource/do-hyeon/latin-400.css';
 import './style.css';
-import { Game } from './game';
+import { Game, ORDER } from './game';
 import { Orbit } from './render/camera';
 import { Env } from './render/env';
 import { texReady } from './render/materials';
@@ -42,9 +42,11 @@ async function start() {
   canvas.addEventListener('pointermove', e => { if (walk.on) { if (look) walk.look(e.movementX, e.movementY); } else game.move(e); }); for (const k of ['pointerup', 'pointercancel'] as const) canvas.addEventListener(k, e => { look = false; if (!walk.on) game.up(e); });
   canvas.addEventListener('contextmenu', e => e.preventDefault()); canvas.addEventListener('wheel', e => { e.preventDefault(); const k = Math.exp(Math.max(-160, Math.min(160, e.deltaY)) * .0012); if (walk.on) walk.dist = Math.min(9, Math.max(2, walk.dist * k)); else orbit.zoom(k); }, { passive: false });
   addEventListener('keydown', e => {
-    const k = e.key.toLowerCase(); if (document.body.classList.contains('titled')) { begin(); return; } if ((e.target as HTMLElement).tagName === 'INPUT' && k !== 'escape') return;
+    const k = e.key.toLowerCase(); if (document.body.classList.contains('titled')) { begin(); return; } const esc = k === 'escape' || e.code === 'Backquote', num = !e.altKey && /^(?:Digit|Numpad)(\d)$/.exec(e.code); // 한글 입력 중에도 되도록 글자가 아닌 자판 위치로 본다
+    if ((e.target as HTMLElement).tagName === 'INPUT' && !esc && !num) return;
     if (e.ctrlKey || e.metaKey) { if (k === 'z') { e.preventDefault(); if (e.shiftKey) game.redo(); else game.undo(); } if (k === 'y') { e.preventDefault(); game.redo(); } return; }
-    if (k === 'escape') { if (document.querySelector('#modal.on')) ui.do('close'); else if (walk.on) setWalk(false); else if (game.sel !== null) game.select(null); else game.setTool('hand'); }
+    const modal = document.querySelector('#modal.on'); if (esc) { if (modal) ui.do('close'); else if (walk.on) setWalk(false); else { game.sel = null; game.setTool('hand'); } }
+    if (num && !modal && !walk.on) game.setTool(ORDER[+num[1] || 10]);
     if (walk.on) { walk.keys.add(k); if (k.startsWith('arrow') || k === ' ') e.preventDefault(); } else { if (k === ' ') { game.space = true; e.preventDefault(); } if ((k === 'delete' || k === 'backspace') && game.sel !== null) game.removeSel(); }
   });
   addEventListener('keyup', e => { walk.keys.delete(e.key.toLowerCase()); if (e.key === ' ') game.space = false; }); addEventListener('blur', () => { walk.keys.clear(); game.space = false; }); addEventListener('pagehide', save); document.querySelector('#modal')!.addEventListener('click', e => { if (e.target === e.currentTarget) ui.do('close'); });

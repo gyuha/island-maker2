@@ -17,7 +17,7 @@ export interface Actions { walk(): void; photo(): void; season(n: number): void;
 export class UI {
   private timer = 0;
   constructor(private g: Game, private env: Env, private th: Thumbs, private act: Actions) {
-    $('#tools').innerHTML = ORDER.map(t => `<button data-tool="${t}" aria-label="${TOOLS[t][0]}">${ICON[t]}<span>${TOOLS[t][0]}</span></button>`).join('');
+    $('#tools').innerHTML = ORDER.map((t, i) => `<button data-tool="${t}" aria-label="${TOOLS[t][0]}" aria-keyshortcuts="${i ? i % 10 : 'Escape `'}"><kbd>${i ? i % 10 : 'Esc'}</kbd>${ICON[t]}<span>${TOOLS[t][0]}</span></button>`).join('');
     $('#tl').innerHTML = `<button data-act="menu" aria-label="메뉴">${ICON.menu}</button><button data-act="undo" aria-label="실행 취소">${ICON.undo}</button><button data-act="redo" aria-label="다시 실행">${ICON.redo}</button>`;
     $('#br').innerHTML = `<button data-act="photo" aria-label="사진">${ICON.photo}<span>사진</span></button><button data-act="walk" aria-label="걷기" class="big">${ICON.walk}<span>걷기</span></button>`;
     $('#tr').innerHTML = `<div id="dial"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="46" class="ring"/><g id="knob"></g></svg><b id="clock"></b><input id="hour" type="range" min="0" max="23.9" step="0.1" aria-label="시각"></div><div class="row"><button data-act="flow" aria-label="시간 흐르기"></button><button data-act="season" aria-label="계절"></button></div>`;
@@ -31,7 +31,7 @@ export class UI {
     if (a === 'season') { this.act.season((this.env.season + 1) % 4); this.tip(SEASONS[this.env.season]); this.sync(); } if (a === 'flow') { this.env.flow = !this.env.flow; this.sync(); }
     if (a === 'copy') g.duplicate(); if (a === 'del') g.removeSel(); if (a === 'light') g.edit(h => { h.light = !h.light; }); if (a === 'fl+') g.edit(h => { h.floors++; }); if (a === 'fl-') g.edit(h => { h.floors--; });
     if (a === 'piloti') g.edit(h => { h.piloti = !h.piloti; }); if (a === 'close') $('#modal').classList.remove('on'); if (a === 'reset') { this.act.reset(); $('#modal').classList.remove('on'); }
-    if (a === 'menu') { $('#modal').innerHTML = `<div class="paper"><button data-act="close" class="x" aria-label="닫기">${ICON.close}</button><h2>섬동네</h2><p>섬은 이 브라우저에 저절로 저장돼요.</p><ul><li><b>왼쪽 끌기</b> 고른 도구로 짓기</li><li><b>오른쪽 끌기</b> 돌려 보기</li><li><b>휠</b> 가까이·멀리</li><li><b>Space + 끌기</b> 옮겨 보기</li><li><b>Ctrl+Z / Ctrl+Y</b> 실행 취소 / 다시 실행</li><li><b>걷기</b> W A S D, Shift로 달리기, Esc로 나오기</li></ul><button data-act="reset" class="wide">처음 섬으로 되돌리기</button></div>`; $('#modal').classList.add('on'); }
+    if (a === 'menu') { $('#modal').innerHTML = `<div class="paper"><button data-act="close" class="x" aria-label="닫기">${ICON.close}</button><h2>섬동네</h2><p>섬은 이 브라우저에 저절로 저장돼요.</p><ul><li><b>왼쪽 끌기</b> 고른 도구로 짓기</li><li><b>오른쪽 끌기</b> 돌려 보기</li><li><b>휠</b> 가까이·멀리</li><li><b>Space + 끌기</b> 옮겨 보기</li><li><b>Esc 또는 \`</b> 둘러보기</li><li><b>1 ~ 9, 0</b> 도구 고르기</li><li><b>Ctrl+Z / Ctrl+Y</b> 실행 취소 / 다시 실행</li><li><b>걷기</b> W A S D, Shift로 달리기, Esc로 나오기</li></ul><button data-act="reset" class="wide">처음 섬으로 되돌리기</button></div>`; $('#modal').classList.add('on'); }
   }
   private set(k: string, v: string) {
     const g = this.g, o = g.opt, h = g.selected;

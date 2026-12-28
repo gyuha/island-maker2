@@ -21,6 +21,10 @@ export const PROPS: Record<string, { name: string; r: number; sea?: 'float' | 'a
   garden: { name: '텃밭', r: 1.5 }, cart: { name: '리어카', r: 1.2 }, bins: { name: '분리수거함', r: 1 }, bench: { name: '벤치', r: .9 }, car: { name: '경차', r: 1.6, tints: ['#ece9e0', '#a9c3d2', '#cf4a3a', '#e2c04c', '#66757e', '#7fb08a'] }, truck: { name: '1톤 트럭', r: 2 }, scooter: { name: '배달 오토바이', r: .8 },
   slide: { name: '미끄럼틀', r: 1.6 }, swing: { name: '그네', r: 1.5 }, jeongja: { name: '정자', r: 2.2 }, lighthouse: { name: '등대', r: 1.6, sea: 'any' }, tetrapod: { name: '테트라포드', r: .9, sea: 'any' }, boat: { name: '고깃배', r: 2.2, sea: 'float' },
 };
+/** 탈 수 있는 소품: 최고 속도(m/s), 가속도, 축거, 반폭·반길이, 도는 쪽으로 기우는 정도(+는 바깥쪽), 겉으로 보이는 좌석의 [높이, 앞뒤] */
+export const RIDES: Record<string, { max: number; acc: number; base: number; w: number; l: number; lean: number; seat?: [number, number] }> = {
+  car: { max: 7.5, acc: 4.5, base: 2.3, w: .74, l: 1.76, lean: .02 }, truck: { max: 6, acc: 3, base: 3, w: .86, l: 2.34, lean: .02 }, scooter: { max: 8, acc: 5, base: 2, w: .32, l: .95, lean: -.13, seat: [.94, -.12] },
+};
 export const CRITTERS: Record<string, { name: string; colors: string[]; speed: number; s: number }> = {
   dog: { name: '동네 개', colors: ['#f6f0e4', '#d9a256', '#5b4a3e'], speed: 1.1, s: 1 }, cat: { name: '길고양이', colors: ['#e0953f', '#8f8a84', '#f4efe6', '#3a3634'], speed: .9, s: 1 },
   hen: { name: '닭', colors: ['#fbf6ea', '#b5622e'], speed: .6, s: 1 }, gull: { name: '갈매기', colors: ['#ffffff'], speed: .5, s: 1 },

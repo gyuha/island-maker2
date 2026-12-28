@@ -166,7 +166,8 @@ function sample(fr: number[][][], t: number, slot: number) {
 /** 관절 하나짜리 용수철: 애니메이션된 몸이 있을 자리로 끌려간다 */
 interface Spring { bone: THREE.Bone; at: THREE.Vector3; tip: THREE.Vector3; len: number; k: number; z: number; max: number; pos: THREE.Vector3; vel: THREE.Vector3; goal: THREE.Vector3; out: THREE.Vector3 | null }
 
-export interface Move { x: number; y: number; z: number; face: number }
+/** sit: 탈것의 기울기와 좌석의 [높이, 앞뒤] */
+export interface Move { x: number; y: number; z: number; face: number; sit?: { q: THREE.Quaternion; seat: [number, number] } }
 
 export class Kid {
   root = new THREE.Group();
@@ -182,17 +183,25 @@ export class Kid {
   }
 
   update(dt: number, m: Move) {
-    const b = this.b, l = this.last ?? m, moved = Math.hypot(m.x - l.x, m.z - l.z), d = moved > 1 ? 0 : moved, v = dt > 0 ? d / dt : 0; this.last = { ...m }; this.t += dt; const t = this.t;
+    const b = this.b, l = this.last ?? m, moved = Math.hypot(m.x - l.x, m.z - l.z), d = moved > 1 || m.sit ? 0 : moved, v = dt > 0 ? d / dt : 0; this.last = { ...m }; this.t += dt; const t = this.t;
     // 대기 → 걷기 → 달리기를 섞는다. 걷기와 달리기는 같은 발이 앞에 있는 순간을 0으로 맞춰 두었고, 간 거리만큼만 넘어가 발이 미끄러지지 않는다
     this.go = THREE.MathUtils.damp(this.go, clamp(v / 1.2, 0, 1), 12, dt); if (v > .3) this.fast = THREE.MathUtils.damp(this.fast, smooth(v, 1.6, 2.6), 9, dt);
     const g = this.go, { idle, walk, run } = motion.clips; this.ph = (this.ph + d / lerp(walk.stride, run.stride, this.fast)) % 1;
-    this.root.position.set(m.x, m.y, m.z); this.root.rotation.y = m.face;
+    this.root.position.set(m.x, m.y, m.z); this.root.rotation.set(0, m.face, 0);
     const A = sample(idle.frames, t / idle.secs % 1, 0), B = sample(walk.frames, this.ph, 1), C = sample(run.frames, this.ph, 2); B.hips.lerp(C.hips, this.fast); A.hips.lerp(B.hips, g);
     b.hips.position.set(A.hips.x, .66 + A.hips.y, A.hips.z); motion.bones.forEach((n, i) => b[n].quaternion.copy(A.q[i]).slerp(B.q[i].slerp(C.q[i], this.fast), g));
     // 가만히 있을 때는 이따금 옆을 본다
     this.look = THREE.MathUtils.damp(this.look, g > .2 ? 0 : Math.sin(t * .37) > .55 ? .42 : Math.sin(t * .37 + 2.2) > .7 ? -.38 : 0, 3.2, dt);
     b.neck.quaternion.multiply(turn.setFromAxisAngle(UP, this.look * .35)); b.head.quaternion.multiply(turn.setFromAxisAngle(UP, this.look * .65));
+    if (m.sit) this.sit(m.sit);
     this.root.updateMatrixWorld(true); this.swing(dt); this.face(dt);
+  }
+
+  /** 오토바이에 앉아 손잡이를 쥔 자세 */
+  private sit({ q, seat }: NonNullable<Move['sit']>) {
+    const b = this.b, X = new THREE.Vector3(1, 0, 0), Z = new THREE.Vector3(0, 0, 1), set = (n: string, x: number, z = 0) => b[n].quaternion.setFromAxisAngle(Z, z).multiply(turn.setFromAxisAngle(X, x));
+    this.root.quaternion.copy(q); b.hips.position.set(0, seat[0], seat[1]); set('hips', 0); set('spine', .16); set('chest', .16); set('neck', -.1); b.head.quaternion.setFromAxisAngle(X, -.14);
+    for (const [k, s] of [['L', -1], ['R', 1]] as const) { set('arm' + k, -1.05, s * .12); set('fore' + k, -.35, s * -.1); set('hand' + k, .3); set('thigh' + k, -1.15, s * .16); set('shin' + k, 1.05); set('foot' + k, .1); set('toe' + k, 0); }
   }
 
   private swing(dt: number) {

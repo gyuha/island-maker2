@@ -7,11 +7,11 @@ import { Instances, parts, type Part } from '../render/models';
 import { U } from '../render/shared';
 import { clamp, lineDist, resample, rng, TAU, type P2 } from '../util';
 import { Bridges } from './bridge';
-import { CRITTERS, PLANTS, PROPS } from './catalog';
+import { CRITTERS, PLANTS, PROPS, RIDES } from './catalog';
 import { BAY, houseSize, roofRise } from './house';
 import type { State } from './state';
 import { pondLevel, SIZE, streamLevels } from './terrain';
-import type { Critter, House, Obj } from './types';
+import type { Critter, House, Obj, Prop } from './types';
 
 const Y = new THREE.Vector3(0, 1, 0), M = new THREE.Matrix4(), Q = new THREE.Quaternion();
 const mat4 = (x: number, y: number, z: number, rot = 0, s: number | [number, number, number] = 1) => M.compose(new THREE.Vector3(x, y, z), Q.setFromAxisAngle(Y, rot), typeof s === 'number' ? new THREE.Vector3(s, s, s) : new THREE.Vector3(...s));
@@ -27,7 +27,7 @@ export class View {
   private lamps = [0, 1, 2, 3].map(() => new THREE.PointLight('#ffb765', 0, 14, 1.8));
   private pop = new Map<number, number>(); time = 0; season = 0; dirty = { terrain: true, objs: true, grass: true }; private grassAt = 0;
 
-  constructor(private scene: THREE.Scene, private st: State) {
+  constructor(private scene: THREE.Scene, readonly st: State) {
     this.ground = new Ground(scene, st.terrain); this.inst = new Instances(scene); this.pets = new Instances(scene); scene.add(this.water, ...this.slabs); for (const m of this.slabs) { m.castShadow = m.receiveShadow = true; m.frustumCulled = false; }
     this.wires = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: '#23262a' })); this.wires.frustumCulled = false; scene.add(this.wires);
     this.scene.add(...this.lamps); this.grass = this.makeGrass(); this.fall = this.makeFall();
@@ -46,6 +46,13 @@ export class View {
   baseOf(h: House) { let mx = -9, mn = 99; for (let i = 0; i <= h.nx * 2; i++) for (let j = 0; j <= h.nz * 2; j++) { const [x, z] = toWorld(h, (i / 2 - h.nx / 2) * BAY, (j / 2 - h.nz / 2) * BAY), y = this.st.terrain.at(x, z); mx = Math.max(mx, y); mn = Math.min(mn, y); } return { base: mx + .1, foot: mx - mn + .35, min: mn }; }
   /** 걸어 다닐 수 있는 표면 높이 */
   surface(x: number, z: number) { return Math.max(this.st.terrain.at(x, z), this.bridges.at(x, z)); }
+  /** 사람과 차량이 딛는 높이. 필로티 아래에서는 바닥판 위 */
+  floor(x: number, z: number) { const h = this.houseAt(x, z, .15); return h?.piloti ? this.houses.get(h.id)!.base + .05 : this.surface(x, z); }
+  /** 차량이 땅에 맞춰 선 높이와 기울기 */
+  stand(o: Prop) {
+    const { w, l } = RIDES[o.k], s = Math.sin(o.rot), c = Math.cos(o.rot), mid = this.floor(o.x, o.z), k = l * .65, at = (a: number, b: number) => clamp(this.floor(o.x + a * c + b * s, o.z - a * s + b * c), mid - .6, mid + .6), f = at(0, k), b = at(0, -k);
+    return { y: Math.max(mid, (f + b) / 2), pitch: Math.atan2(b - f, 2 * k), roll: o.k === 'scooter' ? 0 : Math.atan2(at(w, 0) - at(-w, 0), 2 * w) };
+  }
   houseAt(x: number, z: number, m = 0) { return this.st.get('house').find(h => { const [a, b] = toLocal(h, x, z), { w, d } = houseSize(h); return Math.abs(a) < w / 2 + m && Math.abs(b) < d / 2 + m; }); }
 
   refresh() {
@@ -75,7 +82,8 @@ export class View {
     const I = this.inst, st = this.st, T = st.terrain; I.begin();
     for (const o of st.objs) {
       const s = this.scaleOf(o.id);
-      if (o.type === 'prop') { const p = PROPS[o.k], g = T.at(o.x, o.z), y = p.sea === 'float' ? -.28 : p.sea === 'any' ? Math.max(g, -2.2) : this.surface(o.x, o.z); I.put(o.k, mat4(o.x, y, o.z, o.rot, s), p.tints && new THREE.Color(p.tints[o.id % p.tints.length])); }
+      if (o.type === 'prop' && RIDES[o.k]) { if (o !== this.ridden?.o) { const p = this.stand(o); this.putRide(I, o, new THREE.Matrix4().compose(new THREE.Vector3(o.x, p.y, o.z), Q.setFromEuler(new THREE.Euler(p.pitch, o.rot, p.roll, 'YXZ')), new THREE.Vector3(s, s, s))); } }
+      else if (o.type === 'prop') { const p = PROPS[o.k], g = T.at(o.x, o.z), y = p.sea === 'float' ? -.28 : p.sea === 'any' ? Math.max(g, -2.2) : this.surface(o.x, o.z); I.put(o.k, mat4(o.x, y, o.z, o.rot, s), p.tints && new THREE.Color(p.tints[o.id % p.tints.length])); }
       if (o.type === 'plant') {
         const sp = PLANTS[o.k], m = mat4(o.x, T.at(o.x, o.z) - .05, o.z, o.rot, o.s * s).clone(), v = .9 + ((o.id * 37) % 21) / 100, se = sp.season?.[this.season];
         if (sp.season) { this.trunk(o.k, m, this.season >= 2); if (se) { const c = new THREE.Color(se[1]).multiplyScalar(v); I.put(o.k, m, c, se[0]); I.core(o.k, m.clone().multiply(new THREE.Matrix4().makeScale(.88, .94, .88)), c.clone().multiplyScalar(.34)); } }
@@ -87,6 +95,9 @@ export class View {
     for (const [x, z] of this.bridges.piers) I.put('pier', mat4(x, this.bridges.at(x, z) - .1, z));
     I.end();
   }
+  /** 지금 타고 있는 차량. 매 프레임 움직이므로 나머지와 따로 그린다 */
+  ridden: { o: Prop; m: THREE.Matrix4 } | null = null;
+  private putRide(I: Instances, o: Prop, m: THREE.Matrix4) { const t = PROPS[o.k].tints; I.put(o.k, m, t && new THREE.Color(t[o.id % t.length])); }
   private trunk(k: string, m: THREE.Matrix4, fruit: boolean) { if (k !== 'persimmon' || fruit) this.inst.put(k, m); else this.inst.put(k, m, undefined, undefined, p => p.mat === 'persimmon' ? new THREE.Matrix4().makeScale(0, 0, 0) : null); }
 
   private wall(kind: string, raw: P2[], s: number) {
@@ -159,9 +170,11 @@ export class View {
   // ---- 동물 ----
   private syncPets() { const old = new Map(this.petList.map(p => [p.o.id, p])); this.petList = this.st.get('critter').map(o => { const p = old.get(o.id); if (p) { p.o = o; return p; } return { o, x: o.x, z: o.z, yaw: o.rot, gx: o.x, gz: o.z, wait: 1 + Math.random() * 3, walk: 0, hop: 0 }; }); }
   private stepPets(dt: number) {
-    const I = this.pets; I.begin();
+    const I = this.pets, R = this.ridden; I.begin(); if (R) this.putRide(I, R.o, R.m);
     for (const p of this.petList) {
       const k = CRITTERS[p.o.k], dx = p.gx - p.x, dz = p.gz - p.z, d = Math.hypot(dx, dz); let mv = 0;
+      // 차가 다가오면 폴짝 비켜난다
+      if (R) { const ax = p.x - R.o.x, az = p.z - R.o.z, a = Math.hypot(ax, az) || 1, st = dt * 9 / a; if (a < RIDES[R.o.k].l + .6 && this.surface(p.x + ax * st, p.z + az * st) > .35 && !this.houseAt(p.x + ax * st, p.z + az * st, .25)) { p.x += ax * st; p.z += az * st; p.gx = p.x; p.gz = p.z; if (p.hop < .1) p.hop = 1; } }
       if (p.wait > 0) { p.wait -= dt; if (p.wait <= 0) { const a = Math.random() * TAU, r = 1 + Math.random() * 3.5; p.gx = p.o.x + Math.cos(a) * r; p.gz = p.o.z + Math.sin(a) * r; } }
       else if (d < .15) p.wait = 1.5 + Math.random() * 5;
       else { const st = Math.min(d, k.speed * dt), nx = p.x + dx / d * st, nz = p.z + dz / d * st; if (this.surface(nx, nz) < .35 || this.houseAt(nx, nz, .25)) { p.gx = p.x; p.gz = p.z; p.wait = .5; } else { p.x = nx; p.z = nz; mv = 1; let da = Math.atan2(-dx, -dz) + Math.PI - p.yaw; da = Math.atan2(Math.sin(da), Math.cos(da)); p.yaw += da * Math.min(1, dt * 7); } }
@@ -171,6 +184,7 @@ export class View {
     // 늘 섬 둘레를 도는 갈매기
     for (let i = 0; i < 4; i++) { const a = this.time * .12 + i * 1.7, R = 20 + i * 4, root = mat4(Math.cos(a) * R, 11 + i * 1.6 + Math.sin(this.time * .5 + i), Math.sin(a) * R * .6 - 8, -a - Math.PI, 1.25).clone(); I.put('gull', root, undefined, undefined, q => limbPose(q, root, 0, 0, this.time * 3 + i, true)); }
   }
+  rideAt(ray: THREE.Ray) { return this.st.get('prop').find(o => RIDES[o.k] && ray.distanceToPoint(new THREE.Vector3(o.x, this.floor(o.x, o.z) + .7, o.z)) < RIDES[o.k].l * .6); }
   petAt(ray: THREE.Ray) { return this.petList.find(p => ray.distanceToPoint(new THREE.Vector3(p.x, this.surface(p.x, p.z) + .4, p.z)) < .55); }
 
   update(dt: number, center: THREE.Vector3, h: number) {

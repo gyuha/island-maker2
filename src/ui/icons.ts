@@ -13,6 +13,7 @@ export const ICON: Record<string, string> = {
   prop: S(`<path d="M22 6h5v37h-5z" fill="#cfd0cb"/><path d="M10 12h29M13 19h23"/><path d="M12 12V8M19 12V8M30 12V8M37 12V8"/><path d="M27 23h7v9h-7z" fill="${B}"/><path d="M22 36h5v5h-5z" fill="${Y}"/>`),
   critter: S(`<path d="M10 20L9 8l9 6h12l9-6-1 12c2 13-4 20-14 20S8 33 10 20z" fill="${W}"/><path d="M10 20L9 8l9 6z" fill="${D}"/><path d="M24 29l-3-2.500h6zM24 29v3m0 0c-2 3-5 2-6 0m6 0c2 3 5 2 6 0" fill="#2b3a4c"/><path d="M18 22v1M30 22v1" stroke-width="4"/>`),
   erase: S(`<path d="M8 31L28 9l13 11-20 22h-7z" fill="${W}"/><path d="M19 19l13 11 9-10L28 9z" fill="${R}"/><path d="M14 42h28"/>`),
+  ride: S(`<path d="M4 33v-8l6-2 6-10h17l7 10 4 2v8z" fill="${R}"/><path d="M14 23l4-7h5v7zM27 23v-7h4l5 7z" fill="${B}"/><circle cx="14" cy="34" r="5" fill="${W}"/><circle cx="34" cy="34" r="5" fill="${W}"/><path d="M40 27h3" stroke="${Y}"/>`),
   walk: S(`<path d="M9 43V19a15 15 0 0130 0v24z" fill="${Y}"/><path d="M15 43V20a9 9 0 0118 0v23z" fill="${R}"/><circle cx="28" cy="29" r="1.600" fill="#2b3a4c"/><path d="M5 43h38"/>`),
   photo: S(`<path d="M5 15h9l3-5h14l3 5h9v24H5z" fill="${B}"/><circle cx="24" cy="26" r="8" fill="${W}"/><circle cx="24" cy="26" r="3" fill="#2b3a4c"/>`),
   menu: S(`<path d="M7 14c5-5 7 4 12-1s7 4 12-1 6 3 10 0M7 25c5-5 7 4 12-1s7 4 12-1 6 3 10 0M7 36c5-5 7 4 12-1s7 4 12-1 6 3 10 0"/>`),

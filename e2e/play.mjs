@@ -43,14 +43,15 @@ await step('다리: 개울을 건너는 길에 다리가 놓이고, 되돌리면
   await tool('path'); await pick('path', 'cement'); await drag([25, 9.4], [25, 15.4]); assert.ok(await up() > .3, '다리가 없음'); await act('undo'); assert.ok(await up() < .01);
 });
 await step('식물', async () => { await tool('plant'); await pick('plant', 'cherry'); const k = (await objs('plant')).length; await drag([31, -1], [33, 1]); assert.ok((await objs('plant')).length > k); });
-await step('소품', async () => { await tool('prop'); await pick('prop', 'bench'); const k = (await objs('prop')).length; await click(30.6, 1.6); const p = await objs('prop'); assert.equal(p.length, k + 1); assert.equal(p.at(-1).k, 'bench'); });
+await step('소품', async () => { await tool('prop'); await pick('prop', 'bench'); const k = (await objs('prop')).length; await click(28.3, 3.6); const p = await objs('prop'); assert.equal(p.length, k + 1); assert.equal(p.at(-1).k, 'bench'); });
 await step('동물', async () => { await tool('critter'); await pick('critter', 'dog'); const k = (await objs('critter')).length; await click(29.6, 7); assert.equal((await objs('critter')).length, k + 1); });
-await step('지우기: 벤치를 치운다', async () => { await tool('erase'); const k = (await objs('prop')).length; await click(30.6, 1.6); assert.equal((await objs('prop')).length, k - 1); });
+await step('지우기: 벤치를 치운다', async () => { await tool('erase'); const k = (await objs('prop')).length; await click(28.3, 3.6); assert.equal((await objs('prop')).length, k - 1); });
 await step('둘러보기: 건물을 눌러 고르고, 오른쪽 끌기로 돌린다', async () => { await tool('hand'); await look(25, 5, 40, .6); const [x, y] = await ev(id => { const { view, state, orbit } = window.__game, h = state.objs.find(o => o.id === id), v = orbit.target.clone().set(h.x, view.baseOf(h).base + 6, h.z).project(orbit.cam); return [(v.x * .5 + .5) * innerWidth, (.5 - v.y * .5) * innerHeight]; }, id); await m.click(x, y); await frame(); assert.equal((await sel()).id, id); const yaw = await ev(() => window.__game.orbit.yaw); await m.move(300, 300); await m.down({ button: 'right' }); await m.move(420, 300, { steps: 4 }); await m.up({ button: 'right' }); assert.notEqual(await ev(() => window.__game.orbit.yaw), yaw); });
 await step('단축키: Esc·` 둘러보기, 1~9·0 도구', async () => {
   const cur = () => ev(() => window.__game.game.tool), press = async k => { await page.keyboard.press(k); await frame(); }, T = ['isle', 'house', 'wall', 'path', 'land', 'water', 'plant', 'prop', 'critter', 'erase'];
+  await press('Minus'); assert.equal(await cur(), 'ride'); await press('Digit1'); await press('NumpadSubtract'); assert.equal(await cur(), 'ride');
   for (const pad of ['Digit', 'Numpad']) for (const [i, t] of T.entries()) { await press(pad + (i + 1) % 10); assert.equal(await cur(), t); assert.equal(await page.locator('#tools .on').getAttribute('data-tool'), t); }
-  assert.deepEqual(await page.locator('#tools kbd').allInnerTexts(), ['Esc', ...'1234567890']);
+  assert.deepEqual(await page.locator('#tools kbd').allInnerTexts(), ['Esc', ...'1234567890-']);
   for (const b of await page.locator('#tools kbd').all()) assert.equal(await b.evaluate(e => { const r = e.getBoundingClientRect(), s = getComputedStyle(e); return s.opacity === '1' && e.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); }), true, '단축키 표시가 가려짐');
   for (const k of ['Escape', 'Backquote']) { await press('Digit2'); await ev(id => window.__game.game.select(id), id); await press(k); assert.deepEqual(await ev(() => [window.__game.game.tool, window.__game.game.sel]), ['hand', null]); }
   await press('Escape'); await ev(() => document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Process', code: 'Digit3', bubbles: true }))); assert.equal(await cur(), 'wall', '한글 입력 중');
@@ -61,6 +62,27 @@ await step('단축키: Esc·` 둘러보기, 1~9·0 도구', async () => {
 await step('실행 취소·다시 실행', async () => { const k = (await objs('prop')).length; await act('undo'); assert.equal((await objs('prop')).length, k + 1); await page.keyboard.press('Control+y'); await frame(); assert.equal((await objs('prop')).length, k); await page.keyboard.press('Control+z'); await frame(); assert.equal((await objs('prop')).length, k + 1); await act('redo'); assert.equal((await objs('prop')).length, k); });
 await step('계절과 시각', async () => { for (const s of [1, 2, 3, 0, 1]) { await act('season'); assert.equal(await ev(() => window.__game.env.season), s); } await page.locator('#hour').fill('21'); assert.equal(await ev(() => window.__game.env.hour), 21); });
 await step('걷기: 들어가서 걷고 나온다', async () => { await act('walk'); const p = await ev(() => { const w = window.__game.walk; return [w.on, w.x, w.z]; }); assert.equal(p[0], true); let moved = 0; for (const k of ['w', 'a', 's', 'd']) { await page.keyboard.down(k); await page.waitForTimeout(350); await page.keyboard.up(k); moved = Math.max(moved, await ev(p => Math.hypot(window.__game.walk.x - p[1], window.__game.walk.z - p[2]), p)); } assert.ok(moved > .5, '움직이지 않음'); await page.keyboard.press('Escape'); assert.equal(await ev(() => window.__game.walk.on), false); });
+const car = () => ev(() => { const { walk, state } = window.__game, o = walk.drive?.o ?? state.get('prop').filter(q => q.k === 'car').at(-1); return { x: o.x, z: o.z, rot: o.rot, riding: !!walk.drive, on: walk.on, near: walk.near?.k ?? null }; }), dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+let parked;
+await step('차량: 놓고, 눌러서 타고, 몰고, 내리고, 걸어가서 다시 탄다', async () => {
+  await tool('ride'); await pick('ride', 'car'); await look(20, 8, 40, 1.1); const k = (await objs('prop')).length; await drag([21, 10.4], [25, 10.4]); assert.equal((await objs('prop')).length, k + 1); parked = await car(); assert.ok(Math.abs(parked.rot - Math.PI / 2) < .2, '끈 쪽을 보지 않음');
+  await tool('hand'); await click(parked.x, parked.z); assert.equal((await car()).riding, true, '눌러도 타지 않음'); await page.keyboard.down('w'); await page.waitForTimeout(900); await page.keyboard.up('w'); const a = await car(); assert.ok(a.x - parked.x > .8, '앞으로 가지 않음'); assert.equal(await page.locator('#hop').innerText(), 'E\n내리기');
+  await page.keyboard.press('e'); await frame(); const b = await car(); assert.equal(b.riding, false); assert.equal(b.on, true); assert.equal(b.near, 'car'); assert.ok(dist(a, b) < 1.5);
+  await ev(() => document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'ㄷ', code: 'KeyE', bubbles: true }))); assert.equal((await car()).riding, true, '한글 입력 중'); await page.locator('#hop button').click(); assert.equal((await car()).riding, false, '단추로 내리기');
+  await page.keyboard.press('Escape'); assert.equal((await car()).on, false); await act('undo'); assert.ok(dist(await car(), parked) < .01, '되돌려도 제자리가 아님');
+});
+await step('차량: 마구 몰아도 물·건물·담·나무를 뚫지 않는다', async () => {
+  const r = await ev(() => {
+    const { walk, state, view } = window.__game, out = []; let s = 7; const rnd = () => (s = s * 16807 % 2147483647) / 2147483647;
+    for (const k of ['car', 'truck', 'scooter']) {
+      const o = state.add({ type: 'prop', k, x: -1.2, z: 12, rot: Math.PI }); walk.mount(o); const D = walk.drive; let far = 0, bad = D.stuck(o.x, o.z, o.rot), f = 1, t = 0; const start = bad;
+      for (let i = 0; i < 60 * 180; i++) { if (i % 40 === 0) { f = rnd() < .72 ? 1 : -1; t = rnd() < .4 ? 0 : rnd() < .5 ? 1 : -1; } const x = o.x, z = o.z; D.step(1 / 60, f, t); far += Math.hypot(o.x - x, o.z - z); bad = Math.max(bad, D.stuck(o.x, o.z, o.rot)); if (!Number.isFinite(D.y + D.v + o.x)) return 'NaN'; if (view.surface(o.x, o.z) < .2) return k + ' 물에 빠짐'; }
+      out.push({ k, start, bad: +bad.toFixed(3), far: Math.round(far) }); walk.dismount(); state.remove(o.id); walk.on = false;
+    }
+    view.dirty.objs = true; return out;
+  });
+  assert.ok(Array.isArray(r), r); for (const q of r) { assert.equal(q.start, 0, q.k + ' 출발 자리가 막힘'); assert.equal(q.bad, 0, q.k + '이(가) 뚫음'); assert.ok(q.far > 100, q.k + ' ' + q.far + 'm밖에 못 감'); } console.log('      ', r.map(q => `${q.k} ${q.far}m`).join(', '));
+});
 await step('사진: PNG가 내려온다', async () => { const [d] = await Promise.all([page.waitForEvent('download', { timeout: 8000 }), act('photo')]); assert.match(d.suggestedFilename(), /\.png$/); });
 await step('저장: 새로고침해도 섬이 그대로다', async () => { const get = () => ev(() => { const { state, env } = window.__game; return { objs: state.objs, season: env.season, hour: env.hour, h: state.terrain.encode() }; }); const a = await get(); await page.reload(); await g.ready(); assert.deepEqual(await get(), a); });
 await step('지우기: 종류마다 지워지고, 모두 되돌릴 수 있다', async () => {

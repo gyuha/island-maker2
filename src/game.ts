@@ -8,17 +8,19 @@ import type { LandMode } from './world/terrain';
 import type { House, Path, PathKind, Pond, Prop, Stream, StyleId, Wall, WallKind } from './world/types';
 import { toLocal, toWorld, type View } from './world/view';
 
-export type Tool = 'hand' | 'isle' | 'house' | 'wall' | 'path' | 'land' | 'water' | 'plant' | 'prop' | 'critter' | 'erase';
+export type Tool = 'hand' | 'isle' | 'house' | 'wall' | 'path' | 'land' | 'water' | 'plant' | 'prop' | 'critter' | 'erase' | 'ride';
 export const TOOLS: Record<Tool, [string, string]> = {
-  hand: ['둘러보기', '건물을 누르면 고칠 수 있어요. 동물을 누르면 반겨 줘요'], isle: ['섬 넓히기', '바닷가에서 바다 쪽으로 끌면 땅이 자라요'], house: ['건물', '땅을 끌면 그만큼 건물이 자라요. 지은 건물을 누르면 고칠 수 있어요'], wall: ['담', '선을 그으면 담이 돼요. 길과 만나면 대문이 생겨요'], path: ['길', '선을 그으면 길이 돼요. 물을 만나면 다리가 놓여요'], land: ['지형', '누른 채 움직여 땅을 빚어요'],
-  water: ['물', '선을 그으면 개울이 흘러요'], plant: ['식물', '끌면 한꺼번에 심어요'], prop: ['소품', '눌러서 놓고, 끌면 방향이 돌아가요'], critter: ['동물', '눌러서 풀어 주면 알아서 돌아다녀요'], erase: ['지우기', '지나간 자리의 물건을 치워요'],
+  hand: ['둘러보기', '건물을 누르면 고치고, 차량을 누르면 타요. 동물을 누르면 반겨 줘요'], isle: ['섬 넓히기', '바닷가에서 바다 쪽으로 끌면 땅이 자라요'], house: ['건물', '땅을 끌면 그만큼 건물이 자라요. 지은 건물을 누르면 고칠 수 있어요'], wall: ['담', '선을 그으면 담이 돼요. 길과 만나면 대문이 생겨요'], path: ['길', '선을 그으면 길이 돼요. 물을 만나면 다리가 놓여요'], land: ['지형', '누른 채 움직여 땅을 빚어요'],
+  water: ['물', '선을 그으면 개울이 흘러요'], plant: ['식물', '끌면 한꺼번에 심어요'], prop: ['소품', '눌러서 놓고, 끌면 방향이 돌아가요'], critter: ['동물', '눌러서 풀어 주면 알아서 돌아다녀요'], erase: ['지우기', '지나간 자리의 물건을 치워요'], ride: ['차량', '눌러서 세우고, 끌면 방향이 돌아가요. 둘러보기에서 누르면 탈 수 있어요'],
 };
 export const ORDER = Object.keys(TOOLS) as Tool[];
+/** ORDER와 같은 순서의 단축키 */
+export const KEYS = ['Esc', ...'1234567890-'];
 export type Handle = 'nx' | 'nz' | 'fl' | 'rot';
 
 export class Game {
-  tool: Tool = 'hand'; sel: number | null = null; tip: (s: string) => void = () => {}; sync: () => void = () => {};
-  opt = { style: 'villa' as StyleId, pal: 0, wall: 'wbrick' as WallKind, path: 'cement' as PathKind, pathW: 2.2, land: 'raise' as LandMode, landR: 4.5, isleR: 5, water: 'stream' as 'stream' | 'pond', waterW: 2.2, plant: 'cherry', plantR: .5, prop: 'pole', critter: 'dog', critterC: 0, eraseR: .8 };
+  tool: Tool = 'hand'; sel: number | null = null; tip: (s: string) => void = () => {}; sync: () => void = () => {}; ride: (o: Prop) => void = () => {};
+  opt = { style: 'villa' as StyleId, pal: 0, wall: 'wbrick' as WallKind, path: 'cement' as PathKind, pathW: 2.2, land: 'raise' as LandMode, landR: 4.5, isleR: 5, water: 'stream' as 'stream' | 'pond', waterW: 2.2, plant: 'cherry', plantR: .5, prop: 'pole', ride: 'car', critter: 'dog', critterC: 0, eraseR: .8 };
   private rc = new THREE.Raycaster(); private act: { kind: string; a: P2; pts: P2[]; id?: number; off?: P2; lv?: number; moved?: boolean; x: number; y: number } | null = null; hover: THREE.Vector3 | null = null; space = false; private ptr = new Map<number, P2>(); private gest = { d: 0, a: 0, x: 0, y: 0 };
   constructor(public st: State, public view: View, public orbit: Orbit, private el: HTMLElement) {}
 
@@ -70,6 +72,7 @@ export class Game {
     if (this.tool === 'hand' || this.tool === 'house') {
       const hit = this.view.hitHouse(this.ray(e.clientX, e.clientY)), g = p ? p.distanceTo(this.orbit.cam.position) : 1e9;
       if (this.tool === 'hand') { const pet = this.view.petAt(this.rc.ray); if (pet) { pet.hop = 1; this.tip(CRITTERS[pet.o.k].name + '가 폴짝 뛰어요'); return; } }
+      if (this.tool === 'hand') { const car = this.view.rideAt(this.rc.ray); if (car && Math.hypot(car.x - this.orbit.cam.position.x, car.z - this.orbit.cam.position.z) < (hit?.d ?? 1e9)) { this.act = { ...base, kind: 'rot', id: car.id }; return; } }
       if (hit && hit.d < g + .5) { const h = st.get('house').find(q => q.id === hit.id)!; if (this.sel === hit.id && p) { st.begin(); this.act = { ...base, kind: 'move', id: hit.id, off: [h.x - p.x, h.z - p.z] }; } else this.select(hit.id); return; }
       if (this.tool === 'hand') { this.act = { ...base, kind: 'rot' }; return; }
       if (this.sel !== null) this.select(null);
@@ -81,7 +84,7 @@ export class Game {
       case 'path': this.act.id = st.add({ type: 'path', kind: o.path, w: o.pathW, pts: [a] }).id; break;
       case 'wall': this.act.id = st.add({ type: 'wall', kind: o.wall, pts: [a] }).id; break;
       case 'water': this.act.id = o.water === 'stream' ? st.add({ type: 'stream', w: o.waterW, pts: [a] }).id : st.add({ type: 'pond', x: p.x, z: p.z, r: 1.4 }).id; this.wet(); break;
-      case 'prop': { const k = PROPS[o.prop], sea = st.terrain.at(p.x, p.z) < 0 && this.view.surface(p.x, p.z) < .3; if (sea ? !k.sea : k.sea === 'float') { this.tip(sea ? '물 위에는 놓을 수 없어요' : '물 위에 띄워 주세요'); this.finish(); return; } if (this.view.houseAt(p.x, p.z, .1) && !this.view.houseAt(p.x, p.z, .1)!.piloti) { this.tip('건물 안에는 놓을 수 없어요'); this.finish(); return; } const q = st.add({ type: 'prop', k: o.prop, x: p.x, z: p.z, rot: this.orbit.yaw }); this.act.id = q.id; this.view.born(q.id); this.touch(); break; }
+      case 'prop': case 'ride': { const id = this.tool === 'ride' ? o.ride : o.prop, k = PROPS[id], sea = st.terrain.at(p.x, p.z) < 0 && this.view.surface(p.x, p.z) < .3; if (sea ? !k.sea : k.sea === 'float') { this.tip(sea ? '물 위에는 놓을 수 없어요' : '물 위에 띄워 주세요'); this.finish(); return; } if (this.view.houseAt(p.x, p.z, .1) && !this.view.houseAt(p.x, p.z, .1)!.piloti) { this.tip('건물 안에는 놓을 수 없어요'); this.finish(); return; } const q = st.add({ type: 'prop', k: id, x: p.x, z: p.z, rot: this.orbit.yaw }); this.act.id = q.id; this.view.born(q.id); this.touch(); break; }
       case 'critter': if (this.view.surface(p.x, p.z) > .35 && !this.view.houseAt(p.x, p.z, .3)) { const q = st.add({ type: 'critter', k: o.critter, x: p.x, z: p.z, rot: Math.random() * 6, c: o.critterC }); this.view.born(q.id); this.touch(); } else this.tip('땅 위에 놓아 주세요'); break;
       default: this.stroke(p);
     }
@@ -98,7 +101,7 @@ export class Game {
       case 'house': { if (!A.moved) break; const h = o as House, c = Math.cos(h.rot), s = Math.sin(h.rot), wx = p.x - A.a[0], wz = p.z - A.a[1], lx = wx * c - wz * s, lz = wx * s + wz * c; h.nx = clamp(Math.round(Math.abs(lx) / BAY), 1, 8); h.nz = clamp(Math.round(Math.abs(lz) / BAY), 1, 8); const mx = Math.sign(lx || 1) * h.nx * BAY / 2, mz = Math.sign(lz || 1) * h.nz * BAY / 2; h.x = A.a[0] + mx * c + mz * s; h.z = A.a[1] - mx * s + mz * c; normalize(h); this.touch(); break; }
       case 'path': case 'wall': { const v = o as Path | Wall, l = v.pts[v.pts.length - 1]; if (Math.hypot(p.x - l[0], p.z - l[1]) > .9) { v.pts.push([p.x, p.z]); this.touch(); } break; }
       case 'water': if (o?.type === 'pond') { (o as Pond).r = clamp(Math.hypot(p.x - o.x, p.z - o.z), 1.2, 8); this.wet(); } else if (o) { const v = o as Stream, l = v.pts[v.pts.length - 1]; if (Math.hypot(p.x - l[0], p.z - l[1]) > .9) { v.pts.push([p.x, p.z]); this.wet(); } } break;
-      case 'prop': if (A.moved && o) { (o as Prop).rot = Math.atan2(p.x - (o as Prop).x, p.z - (o as Prop).z); this.touch(); } break;
+      case 'prop': case 'ride': if (A.moved && o) { (o as Prop).rot = Math.atan2(p.x - (o as Prop).x, p.z - (o as Prop).z); this.touch(); } break;
       case 'critter': break;
       default: this.stroke(p);
     }
@@ -118,7 +121,7 @@ export class Game {
   }
   /** 지형 붓은 누르고 있는 동안 계속 먹는다 */
   tick(dt: number) { const A = this.act; if (A?.kind === 'land' && this.hover) { this.st.terrain.brush(this.opt.land, this.hover.x, this.hover.z, this.opt.landR, dt * (this.opt.land === 'flat' || this.opt.land === 'smooth' ? 3 : 2.6), A.lv!); this.wet(); } }
-  up(e: PointerEvent) { this.ptr.delete(e.pointerId); if (this.act?.kind === 'rot' && !this.act.moved && this.tool === 'hand' && e.button === 0 && this.sel !== null) this.select(null); this.finish(); }
+  up(e: PointerEvent) { this.ptr.delete(e.pointerId); const car = this.act?.kind === 'rot' && !this.act.moved && e.type === 'pointerup' && this.st.get('prop').find(q => q.id === this.act!.id); if (car) { this.act = null; this.ride(car); return; } if (this.act?.kind === 'rot' && !this.act.moved && this.tool === 'hand' && e.button === 0 && this.sel !== null) this.select(null); this.finish(); }
 
   private finish(cancel = false) {
     const A = this.act; this.act = null; if (!A || A.kind === 'rot' || A.kind === 'pan') return; const st = this.st, o = st.objs.find(q => q.id === A.id);

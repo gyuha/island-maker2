@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { clamp, segDist } from '../util';
+import { clamp, mergeDepth, segDist } from '../util';
 import { CELL, N, SIZE, type Terrain } from '../world/terrain';
 import type { Obj, PathKind } from '../world/types';
 import { tex } from './materials';
@@ -73,12 +73,8 @@ export class Ground {
   }
   /** 겹친 아스팔트를 한 덩어리로 합치고(좁은 틈은 메운다) 바깥 윤곽에서 안쪽으로 들어온 깊이를 적는다. 흰 선은 셰이더가 깊이 LINE인 곳에 긋는다 */
   private outline(px: number) {
-    const F = this.asph, d = this.md, n = Math.ceil((GAP + .5 / RAMP + .2) * px);
-    for (let j = 0; j < F.length; j++) if (F[j] >= -GAP) d[j * 4] = 255;
-    for (let y = n; y < M - n; y++) for (let x = n; x < M - n; x++) {
-      const out = -GAP - F[y * M + x]; if (out <= 0 || out > .2) continue;
-      for (let v = -n; v <= n; v++) for (let u = -n; u <= n; u++) { const j = (y + v) * M + x + u; if (F[j] >= -GAP) d[j * 4] = Math.min(d[j * 4], clamp(.5 + (Math.hypot(u, v) / px - out - GAP) * RAMP) * 255); }
-    }
+    const F = this.asph, d = this.md; for (let j = 0; j < F.length; j++) if (F[j] >= -GAP) d[j * 4] = 255;
+    mergeDepth(F, M, px, GAP, .5 / RAMP, (j, v) => { d[j * 4] = Math.min(d[j * 4], clamp(.5 + v * RAMP) * 255); });
   }
   /** 길이 깔린 정도(0~1) */
   roadAt(x: number, z: number) { const k = (clamp(Math.floor((z / SIZE + .5) * M), 0, M - 1) * M + clamp(Math.floor((x / SIZE + .5) * M), 0, M - 1)) * 4; return Math.max(this.md[k], this.md[k + 1], this.md[k + 2], this.md[k + 3]) / 255; }

@@ -2,19 +2,19 @@
 import * as THREE from 'three';
 import { Ground } from '../render/ground';
 import { houseMesh } from '../render/houseMesh';
-import { patch } from '../render/materials';
-import { Instances, type Part } from '../render/models';
+import { material, patch } from '../render/materials';
+import { Instances, parts, type Part } from '../render/models';
 import { U } from '../render/shared';
 import { clamp, lineDist, resample, rng, TAU, type P2 } from '../util';
+import { Bridges } from './bridge';
 import { CRITTERS, PLANTS, PROPS } from './catalog';
 import { BAY, houseSize, roofRise } from './house';
 import type { State } from './state';
 import { pondLevel, SIZE, streamLevels } from './terrain';
-import type { Critter, House, Obj, Path } from './types';
+import type { Critter, House, Obj } from './types';
 
 const Y = new THREE.Vector3(0, 1, 0), M = new THREE.Matrix4(), Q = new THREE.Quaternion();
 const mat4 = (x: number, y: number, z: number, rot = 0, s: number | [number, number, number] = 1) => M.compose(new THREE.Vector3(x, y, z), Q.setFromAxisAngle(Y, rot), typeof s === 'number' ? new THREE.Vector3(s, s, s) : new THREE.Vector3(...s));
-export interface Deck { x: number; z: number; rot: number; w: number; y: number }
 interface Pet { o: Critter; x: number; z: number; yaw: number; gx: number; gz: number; wait: number; walk: number; hop: number }
 
 /** 건물 로컬 좌표 */
@@ -22,13 +22,13 @@ export const toLocal = (h: House, x: number, z: number): P2 => { const c = Math.
 export const toWorld = (h: House, x: number, z: number): P2 => { const c = Math.cos(h.rot), s = Math.sin(h.rot); return [h.x + x * c + z * s, h.z - x * s + z * c]; };
 
 export class View {
-  ground: Ground; inst: Instances; pets: Instances; houses = new Map<number, { g: THREE.Group; key: string; base: number; o: House; born: number }>(); decks: Deck[] = [];
+  ground: Ground; inst: Instances; pets: Instances; houses = new Map<number, { g: THREE.Group; key: string; base: number; o: House; born: number }>(); bridges = new Bridges(); private slabs = ['concrete', 'wood'].map(m => new THREE.Mesh(new THREE.BufferGeometry(), material(m)));
   petList: Pet[] = []; private water = new THREE.Group(); private wires: THREE.LineSegments; private grass: THREE.InstancedMesh; private fall: THREE.Points;
   private lamps = [0, 1, 2, 3].map(() => new THREE.PointLight('#ffb765', 0, 14, 1.8));
   private pop = new Map<number, number>(); time = 0; season = 0; dirty = { terrain: true, objs: true, grass: true }; private grassAt = 0;
 
   constructor(private scene: THREE.Scene, private st: State) {
-    this.ground = new Ground(scene, st.terrain); this.inst = new Instances(scene); this.pets = new Instances(scene); scene.add(this.water);
+    this.ground = new Ground(scene, st.terrain); this.inst = new Instances(scene); this.pets = new Instances(scene); scene.add(this.water, ...this.slabs); for (const m of this.slabs) { m.castShadow = m.receiveShadow = true; m.frustumCulled = false; }
     this.wires = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: '#23262a' })); this.wires.frustumCulled = false; scene.add(this.wires);
     this.scene.add(...this.lamps); this.grass = this.makeGrass(); this.fall = this.makeFall();
   }
@@ -45,13 +45,13 @@ export class View {
   born(id: number) { this.pop.set(id, this.time); const h = this.houses.get(id); if (h) h.born = this.time; }
   baseOf(h: House) { let mx = -9, mn = 99; for (let i = 0; i <= h.nx * 2; i++) for (let j = 0; j <= h.nz * 2; j++) { const [x, z] = toWorld(h, (i / 2 - h.nx / 2) * BAY, (j / 2 - h.nz / 2) * BAY), y = this.st.terrain.at(x, z); mx = Math.max(mx, y); mn = Math.min(mn, y); } return { base: mx + .1, foot: mx - mn + .35, min: mn }; }
   /** 걸어 다닐 수 있는 표면 높이 */
-  surface(x: number, z: number) { let y = this.st.terrain.at(x, z); for (const d of this.decks) { const c = Math.cos(d.rot), s = Math.sin(d.rot), a = x - d.x, b = z - d.z; if (Math.abs(a * c - b * s) < .75 && Math.abs(a * s + b * c) < d.w / 2) y = Math.max(y, d.y); } return y; }
+  surface(x: number, z: number) { return Math.max(this.st.terrain.at(x, z), this.bridges.at(x, z)); }
   houseAt(x: number, z: number, m = 0) { return this.st.get('house').find(h => { const [a, b] = toLocal(h, x, z), { w, d } = houseSize(h); return Math.abs(a) < w / 2 + m && Math.abs(b) < d / 2 + m; }); }
 
   refresh() {
     const D = this.dirty, st = this.st;
     if (D.terrain) { st.terrain.carve(st.objs); this.ground.update(); D.objs = true; }
-    if (D.objs) { this.ground.paint(st.objs); this.syncHouses(); this.buildWater(); this.buildWires(); this.syncPets(); D.grass = true; this.grassAt = this.time + .18; }
+    if (D.objs) { this.ground.paint(st.objs); this.buildBridges(); this.syncHouses(); this.buildWater(); this.buildWires(); this.syncPets(); D.grass = true; this.grassAt = this.time + .18; }
     const popping = [...this.pop].some(([, t]) => this.time - t < .7);
     if (D.objs || popping || this.pop.size) this.buildInstances();
     if (!popping) this.pop.clear();
@@ -72,7 +72,7 @@ export class View {
   private scaleOf(id: number) { const t = this.pop.get(id); if (t === undefined) return 1; const k = clamp((this.time - t) / .6); return 1 - Math.pow(2, -9 * k) * Math.cos(k * 9) * (k < 1 ? 1 : 0); }
 
   private buildInstances() {
-    const I = this.inst, st = this.st, T = st.terrain; I.begin(); this.decks = [];
+    const I = this.inst, st = this.st, T = st.terrain; I.begin();
     for (const o of st.objs) {
       const s = this.scaleOf(o.id);
       if (o.type === 'prop') { const p = PROPS[o.k], g = T.at(o.x, o.z), y = p.sea === 'float' ? -.28 : p.sea === 'any' ? Math.max(g, -2.2) : this.surface(o.x, o.z); I.put(o.k, mat4(o.x, y, o.z, o.rot, s), p.tints && new THREE.Color(p.tints[o.id % p.tints.length])); }
@@ -82,8 +82,9 @@ export class View {
         else I.put(o.k, m);
       }
       if (o.type === 'wall') this.wall(o.kind, o.pts, s);
-      if (o.type === 'path') this.bridge(o);
     }
+    for (const r of this.bridges.rails) I.put('bridgerail', mat4(r.x, r.y, r.z, r.rot, [r.l / 1.2, 1, 1]));
+    for (const [x, z] of this.bridges.piers) I.put('pier', mat4(x, this.bridges.at(x, z) - .1, z));
     I.end();
   }
   private trunk(k: string, m: THREE.Matrix4, fruit: boolean) { if (k !== 'persimmon' || fruit) this.inst.put(k, m); else this.inst.put(k, m, undefined, undefined, p => p.mat === 'persimmon' ? new THREE.Matrix4().makeScale(0, 0, 0) : null); }
@@ -99,19 +100,9 @@ export class View {
     }
   }
 
-  private bridge(o: Path) {
-    const pts = resample(o.pts, 1.2), T = this.st.terrain, g = pts.map(p => T.at(p[0], p[1])), low = g.map(v => v < .3), n = pts.length;
-    for (let i = 0; i < n; i++) {
-      if (!low[i]) continue; let j = i; while (j < n && low[j]) j++;
-      const a = Math.max(0, i - 1), b = Math.min(n - 1, j), ya = i > 0 ? g[a] : null, yb = j < n ? g[b] : null, end0 = Math.max(.8, ya ?? yb ?? .8), end1 = Math.max(.8, yb ?? ya ?? .8);
-      for (let k = a; k < b; k++) {
-        const t = (k + .5 - a) / Math.max(1, b - a), p = pts[k], q = pts[k + 1], x = (p[0] + q[0]) / 2, z = (p[1] + q[1]) / 2, rot = -Math.atan2(q[1] - p[1], q[0] - p[0]), arch = ya !== null && yb !== null ? Math.sin(t * Math.PI) * Math.min(.55, (b - a) * .06) : 0, y = end0 + (end1 - end0) * t + arch + .06, w = o.w + .3, sx = Math.hypot(q[0] - p[0], q[1] - p[1]) / 1.2 + .02;
-        this.inst.put(o.kind === 'dirt' ? 'deck' : 'bridge', mat4(x, y, z, rot, [sx, 1, w])); this.decks.push({ x, z, rot, w, y });
-        if (o.kind !== 'dirt' || w > 1.4) for (const e of [1, -1]) this.inst.put('bridgerail', mat4(x + Math.sin(rot) * e * (w / 2 - .05), y, z + Math.cos(rot) * e * (w / 2 - .05), rot, [sx, 1, 1]));
-        if ((k - a) % 3 === 1 || k === b - 1) for (const e of [1, -1]) this.inst.put('pier', mat4(x + Math.sin(rot) * e * w * .36, y - .1, z + Math.cos(rot) * e * w * .36, 0));
-      }
-      i = j;
-    }
+  private buildBridges() {
+    this.bridges.build(this.st.get('path'), this.st.terrain);
+    this.bridges.slabs.forEach(({ P, N, UV, C }, i) => { const m = this.slabs[i], c = parts(i ? 'deck' : 'bridge')[0].color, g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(UV, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(C.flatMap(k => [c.r * k, c.g * k, c.b * k]), 3)); m.geometry.dispose(); m.geometry = g; m.visible = P.length > 0; });
   }
 
   private buildWater() {

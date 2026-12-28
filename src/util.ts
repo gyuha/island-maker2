@@ -28,6 +28,16 @@ export function lineDist(px: number, pz: number, pts: P2[]) {
   return best;
 }
 
+/** 격자 F(획 가장자리에서 안쪽으로 들어온 거리, 미터)를 한 덩어리로 합친 뒤, 바깥 윤곽에서 들어온 깊이를 put에 여러 번 준다(가장 작은 값이 답).
+ *  반지름 gap보다 좁은 틈은 메운다. 깊이는 deep까지만 구한다. */
+export function mergeDepth(F: Float32Array, W: number, px: number, gap: number, deep: number, put: (i: number, depth: number) => void) {
+  const band = 1.5 / px, n = Math.ceil((gap + deep + band) * px);
+  for (let y = n; y < W - n; y++) for (let x = n; x < W - n; x++) {
+    const out = -gap - F[y * W + x]; if (out <= 0 || out > band) continue;
+    for (let v = -n; v <= n; v++) for (let u = -n; u <= n; u++) { const j = (y + v) * W + x + u; if (F[j] >= -gap) put(j, Math.hypot(u, v) / px - out - gap); }
+  }
+}
+
 /** 손으로 그은 선을 부드럽게 한 뒤 step 간격으로 다시 찍는다 */
 export function resample(pts: P2[], step: number): P2[] {
   if (pts.length < 2) return pts.slice();

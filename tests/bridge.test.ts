@@ -34,3 +34,9 @@ test('뭍으로 이어지는 쪽은 열려 있다', () => {
   for (const r of b.rails) expect(r.z).toBeGreaterThan(12); const near = Math.min(...b.rails.map(r => r.z)); for (const r of b.rails) if (r.z < near + 3) expect(Math.abs(r.x)).toBeGreaterThan(.9);
 });
 test('길을 모두 지우면 상판도 사라진다', () => { const b = build(road(A)); b.build([], T); expect(b.at(0, 30)).toBe(-Infinity); expect(b.rails.length + b.piers.length + b.slabs[0].P.length).toBe(0); });
+test('섬 안쪽 개울과 연못도 다리로 건넌다', () => {
+  const L = new Terrain(); L.isle(); L.carve([{ id: 1, type: 'stream', w: 3, pts: [[-14, 0], [14, 0]] }, { id: 2, type: 'pond', x: 0, z: 9, r: 2 }]);
+  const b = new Bridges(), dry = L.at(5, -6); b.build([road([[5, -8], [5, 6]]), road([[-5, 9], [5, 9]], 1.6, 'dirt')], L); expect(L.at(5, 0)).toBeGreaterThan(.3);
+  for (const [x, z] of [[5, -1], [5, 0], [5, 1], [-1, 9], [0, 9], [1, 9]]) expect(b.at(x, z)).toBeGreaterThan(L.at(x, z, L.base)); expect(b.at(5, -6)).toBe(-Infinity); expect(dry).toBeCloseTo(L.at(5, -6, L.base));
+  for (const r of b.rails) if (r.x > 3 && Math.abs(r.z) < 4) expect(Math.abs(r.x - 5)).toBeGreaterThan(1);
+});

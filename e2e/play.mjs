@@ -38,6 +38,10 @@ await step('아스팔트 선: 겹쳐 칠해도 바깥 윤곽에만 나온다', a
 });
 await step('지형: 누르고 있으면 솟는다', async () => { await tool('land'); await pick('land', 'raise'); await look(0, -12, 46, 1.2); const y = await hAt(-6, -9); await m.move(...await at(-6, -9)); await m.move(...await at(-6, -9.1)); await m.down(); await page.waitForTimeout(500); await m.up(); await frame(); assert.ok(await hAt(-6, -9) > y + .4); });
 await step('물: 개울과 연못', async () => { await look(24, 6); await tool('water'); await pick('water', 'pond'); await drag([32, 5], [33.8, 5]); assert.equal((await objs('pond')).length, 1); await pick('water', 'stream'); await drag([18, 11.6], [24, 12.4], [31, 12.6]); assert.equal((await objs('stream')).length, 1); });
+await step('다리: 개울을 건너는 길에 다리가 놓이고, 되돌리면 사라진다', async () => {
+  const up = () => ev(() => { const { view, state } = window.__game; return view.surface(25, 12.4) - state.terrain.at(25, 12.4); }); assert.ok(await up() < .01);
+  await tool('path'); await pick('path', 'cement'); await drag([25, 9.4], [25, 15.4]); assert.ok(await up() > .3, '다리가 없음'); await act('undo'); assert.ok(await up() < .01);
+});
 await step('식물', async () => { await tool('plant'); await pick('plant', 'cherry'); const k = (await objs('plant')).length; await drag([31, -1], [33, 1]); assert.ok((await objs('plant')).length > k); });
 await step('소품', async () => { await tool('prop'); await pick('prop', 'bench'); const k = (await objs('prop')).length; await click(30.6, 1.6); const p = await objs('prop'); assert.equal(p.length, k + 1); assert.equal(p.at(-1).k, 'bench'); });
 await step('동물', async () => { await tool('critter'); await pick('critter', 'dog'); const k = (await objs('critter')).length; await click(29.6, 7); assert.equal((await objs('critter')).length, k + 1); });

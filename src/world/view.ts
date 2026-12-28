@@ -83,7 +83,7 @@ export class View {
       }
       if (o.type === 'wall') this.wall(o.kind, o.pts, s);
     }
-    for (const r of this.bridges.rails) I.put('bridgerail', mat4(r.x, r.y, r.z, r.rot, [r.l / 1.2, 1, 1]));
+    for (const r of this.bridges.rails) { const m = mat4(r.x, r.y, r.z, r.rot, [r.l / 1.2, 1, 1]); m.elements[1] = r.dy / 1.2; I.put('bridgerail', m); } // 기둥은 세운 채 비탈을 따라 기울인다
     for (const [x, z] of this.bridges.piers) I.put('pier', mat4(x, this.bridges.at(x, z) - .1, z));
     I.end();
   }

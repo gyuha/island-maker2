@@ -12,11 +12,13 @@ export class Terrain {
   /** 물길을 파낸 뒤의 실제 높이 */
   h = new Float32Array(N * N).fill(DEEP);
 
-  at(x: number, z: number) {
+  at(x: number, z: number, h = this.h) {
     const u = clamp((x + SIZE / 2) / CELL, 0, N - 1.001), v = clamp((z + SIZE / 2) / CELL, 0, N - 1.001);
-    const i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, h = this.h, k = j * N + i;
+    const i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, k = j * N + i;
     return lerp(lerp(h[k], h[k + 1], a), lerp(h[k + N], h[k + N + 1], a), b);
   }
+  /** 길이 다리로 건너야 하는 곳: 바다, 그리고 개울·연못이 파낸 자리 */
+  wet(x: number, z: number) { const y = this.at(x, z); return y < .3 || this.at(x, z, this.base) - y > .12; }
   slope(x: number, z: number) { const e = .5; return Math.hypot(this.at(x + e, z) - this.at(x - e, z), this.at(x, z + e) - this.at(x, z - e)); }
 
   private each(x: number, z: number, r: number, f: (k: number, d: number, px: number, pz: number) => void) {

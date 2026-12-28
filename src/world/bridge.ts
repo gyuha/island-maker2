@@ -4,19 +4,22 @@ import { SIZE, type Terrain } from './terrain';
 import type { Path } from './types';
 
 const PX = 4, W = SIZE * PX, GAP = .4, PAD = GAP + .4, THICK = [.22, .1], PLANK = .2;
-interface Seg { a: P2; b: P2; ux: number; uz: number; l: number; ya: number; yb: number; R: number; run: number; stroke: number; wood: number; first: boolean; last: boolean }
+interface Seg { a: P2; b: P2; ux: number; uz: number; l: number; ya: number; yb: number; R: number; run: number; stroke: number; wood: number; last: boolean; ends: [P2, number, number][] }
 interface Pt { x: number; y: number; z: number; id: number }
 export interface Slab { P: number[]; N: number[]; UV: number[]; C: number[] }
-export interface Rail { x: number; y: number; z: number; rot: number; l: number }
+export interface Rail { x: number; y: number; z: number; rot: number; l: number; dy: number }
 
 /** 획 하나에서 물 위에 놓이는 구간을 뽑는다 */
 function spans(o: Path, stroke: number, T: Terrain, out: Seg[]) {
-  const pts = resample(o.pts, 1.2), g = pts.map(p => T.at(p[0], p[1])), low = g.map(v => v < .3), n = pts.length;
+  const pts = resample(o.pts, 1.2), g = pts.map(p => T.at(p[0], p[1])), low = pts.map(p => T.wet(p[0], p[1])), n = pts.length;
   for (let i = 0; i < n; i++) {
     if (!low[i]) continue; let j = i; while (j < n && low[j]) j++;
     const a = Math.max(0, i - 1), b = Math.min(n - 1, j), ya = i > 0 ? g[a] : null, yb = j < n ? g[b] : null, end0 = Math.max(.8, ya ?? yb ?? .8), end1 = Math.max(.8, yb ?? ya ?? .8); let run = 0;
     const y = (k: number) => { const t = (k - a) / (b - a); return end0 + (end1 - end0) * t + (ya !== null && yb !== null ? Math.sin(t * Math.PI) * Math.min(.55, (b - a) * .06) : 0) + .06; };
-    for (let k = a; k < b; k++) { const p = pts[k], q = pts[k + 1], l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1e-6; out.push({ a: p, b: q, ux: (q[0] - p[0]) / l, uz: (q[1] - p[1]) / l, l, ya: y(k), yb: y(k + 1), R: o.w / 2 + .15, run, stroke, wood: o.kind === 'dirt' ? 1 : 0, first: k === a, last: k === b - 1 }); run += l; }
+    for (let k = a; k < b; k++) { const p = pts[k], q = pts[k + 1], l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1e-6; out.push({ a: p, b: q, ux: (q[0] - p[0]) / l, uz: (q[1] - p[1]) / l, l, ya: y(k), yb: y(k + 1), R: o.w / 2 + .15, run, stroke, wood: o.kind === 'dirt' ? 1 : 0, last: k === b - 1, ends: [] }); run += l; }
+    // 양 끝을 길과 직각으로 자른다: 끝에서 반폭 안에 있는 토막이 끝선을 넘지 않게 한다
+    const strip = out.slice(a - b), A = strip[0], B = strip[strip.length - 1];
+    for (const s of strip) { if (s.run < s.R) s.ends.push([A.a, A.ux, A.uz]); if (run - s.run - s.l < s.R) s.ends.push([B.b, -B.ux, -B.uz]); }
     i = j;
   }
 }
@@ -55,7 +58,7 @@ export class Bridges {
       const { a, b, R } = s, F = this.F[s.wood], own = this.own[s.wood], ownF = this.ownF[s.wood];
       for (let j = lim(Math.min(a[1], b[1]) - R - PAD); j <= lim(Math.max(a[1], b[1]) + R + PAD); j++) for (let i = lim(Math.min(a[0], b[0]) - R - PAD); i <= lim(Math.max(a[0], b[0]) + R + PAD); i++) {
         const x = i / PX - SIZE / 2, z = j / PX - SIZE / 2, t = (x - a[0]) * s.ux + (z - a[1]) * s.uz, n = j * W + i;
-        let f = R - segDist(x, z, a, b)[0]; if (s.first) f = Math.min(f, t); if (s.last) f = Math.min(f, s.l - t); if (f <= -PAD) continue;
+        let f = R - segDist(x, z, a, b)[0]; for (const [e, ux, uz] of s.ends) f = Math.min(f, (x - e[0]) * ux + (z - e[1]) * uz); if (f <= -PAD) continue;
         // 가장자리로 갈수록 힘을 빼며 높이를 섞어, 만나는 다리끼리 턱이 지지 않게 한다
         const w = (f + PAD) ** 2; H[n] += w * lerp(s.ya, s.yb, clamp(t / s.l)); sum[n] += w; F[n] = Math.max(F[n], f);
         const o = own[n]; if (o < 0 || ((ownF[n] <= 0 || this.segs[o].stroke === s.stroke) && f > ownF[n])) { own[n] = si; ownF[n] = f; }
@@ -102,7 +105,7 @@ export class Bridges {
   private rail(T: Terrain) {
     const next = new Map<number, [Pt, Pt]>(), has = new Set<number>();
     // 뭍으로 이어지는 쪽은 비워 둔다
-    this.march(this.U, .07, () => {}, (a, b) => { const l = Math.hypot(b.x - a.x, b.z - a.z) || 1; if (T.at((a.x + b.x) / 2 + (b.z - a.z) / l * .45, (a.z + b.z) / 2 - (b.x - a.x) / l * .45) < .3) { next.set(a.id, [a, b]); has.add(b.id); } });
+    this.march(this.U, .07, () => {}, (a, b) => { const l = Math.hypot(b.x - a.x, b.z - a.z) || 1; if (T.wet((a.x + b.x) / 2 + (b.z - a.z) / l * .45, (a.z + b.z) / 2 - (b.x - a.x) / l * .45)) { next.set(a.id, [a, b]); has.add(b.id); } });
     const walk = (id: number) => { const p = [next.get(id)![0]]; for (let e = next.get(id); e; e = next.get(e[1].id)) { next.delete(e[0].id); p.push(e[1]); } return p; };
     const lines = [...next.keys()].filter(id => !has.has(id)).map(walk);
     while (next.size) { const p = walk(next.keys().next().value!), d = p.map(q => Math.hypot(q.x - p[0].x, q.z - p[0].z)), i = d.indexOf(Math.max(...d)); lines.push([...p.slice(i), ...p.slice(1, i + 1)]); }
@@ -110,10 +113,11 @@ export class Bridges {
       const p = simplify(line, .08), end = line[line.length - 1]; if (line.reduce((l, q, i) => i ? l + Math.hypot(q.x - line[i - 1].x, q.z - line[i - 1].z) : 0, 0) < 1) continue;
       for (let i = 1; i < p.length; i++) {
         const a = p[i - 1], b = p[i], dx = b.x - a.x, dz = b.z - a.z, L = Math.hypot(dx, dz), n = Math.max(1, Math.round(L / 1.2));
-        for (let k = 0; k < n; k++) { const x = a.x + dx * (k + .5) / n, z = a.z + dz * (k + .5) / n; this.rails.push({ x, z, y: this.at(x, z), rot: -Math.atan2(dz, dx), l: L / n }); }
+        const at = (k: number) => k === 0 ? a.y : k === n ? b.y : this.at(a.x + dx * k / n, a.z + dz * k / n);
+        for (let k = 0; k < n; k++) this.rails.push({ x: a.x + dx * (k + .5) / n, z: a.z + dz * (k + .5) / n, y: (at(k) + at(k + 1)) / 2, rot: -Math.atan2(dz, dx), l: L / n, dy: at(k + 1) - at(k) });
       }
       // 모델의 기둥은 앞쪽에만 있다: 끊긴 끝에는 마지막 칸을 뒤집어 겹쳐 기둥을 세운다
-      if (line[0].id !== end.id) { const r = this.rails[this.rails.length - 1]; this.rails.push({ ...r, rot: r.rot + Math.PI }); }
+      if (line[0].id !== end.id) { const r = this.rails[this.rails.length - 1]; this.rails.push({ ...r, rot: r.rot + Math.PI, dy: -r.dy }); }
     }
   }
 
